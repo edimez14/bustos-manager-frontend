@@ -851,6 +851,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
     window.location.assign("/borradores/"+peerId+(editMode?"":"?vista=1"));
   }
 
+  const supportsVersions = contentKind === "PAGE" || isArticle;
   const saveCurrentSection = useCallback(async (
     mode: "manual" | "keepTarget" | "backgroundText" = "manual",
     overrideLockVersion?: number,
@@ -863,6 +864,23 @@ export function CanvaUnifiedVisualStudioWorkspace({
     setFeedback({ state: "saving", message: "Guardando cambios…" });
 
     try {
+      async function saveVersion(lockVersion: number) {
+        const response = await fetch(`/api/admin/drafts/${id}/revisions`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lockVersion }),
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !result?.sequence) {
+          throw new Error(result?.message || "Vuelve a intentar guardar la versión.");
+        }
+        setFeedback({ state: "saved", message: result.repeated
+          ? `La versión ${result.sequence} ya contiene estos cambios.`
+          : `Versión ${result.sequence} guardada en el historial como borrador.` });
+      }
+      if (mode === "manual" && supportsVersions && !dirty) {
+        await saveVersion(version);
+        return true;
+      }
       const payloadStyle = style && Object.keys(style).length ? style : null;
       const response = await fetch(`/api/admin/drafts/${id}/blocks/${encodeURIComponent(current.id)}`, {
         method: "PATCH",
@@ -922,7 +940,9 @@ export function CanvaUnifiedVisualStudioWorkspace({
         setBoxOverrides(savedBlock.boxOverrides ?? {});
         setChoiceBaseline(choices);
       }
-      if (mode === "backgroundText") {
+      if (mode === "manual" && supportsVersions) {
+        await saveVersion(result.lockVersion);
+      } else if (mode === "backgroundText") {
         setFeedback(undefined);
       } else {
         setFeedback({ state: "saved", message: "Sección guardada correctamente." });
@@ -937,7 +957,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
     } finally {
       saving.current = false;
     }
-  }, [spanishText, current, feedback?.state, draft.schema, style, id, data, variant, sectionName, sectionNotes, edits, elements, textStyles, iconOverrides, imageOverrides, boxOverrides, version, baseRevisionId, choices, clearLocalBackup, writeLocalBackup, loadPreview, router]);
+  }, [dirty, supportsVersions, spanishText, current, feedback?.state, draft.schema, style, id, data, variant, sectionName, sectionNotes, edits, elements, textStyles, iconOverrides, imageOverrides, boxOverrides, version, baseRevisionId, choices, clearLocalBackup, writeLocalBackup, loadPreview, router]);
 
   useEffect(() => {
     if (!pendingBackgroundSave || feedback?.state === "saving") return;
@@ -1823,12 +1843,12 @@ export function CanvaUnifiedVisualStudioWorkspace({
           {canWrite && (
             <button
               type="button"
-              disabled={!dirty || !!spanishText || feedback?.state === "saving" || isPublishing}
+              disabled={(!dirty && !supportsVersions) || !!spanishText || feedback?.state === "saving" || isPublishing}
               onClick={() => void saveCurrentSection()}
               className="cms-btn-primary min-h-9 px-3 text-xs disabled:opacity-50"
             >
               <Save className="h-3.5 w-3.5" />
-              <span>Guardar borrador</span>
+              <span>{supportsVersions ? "Guardar versión" : "Guardar borrador"}</span>
             </button>
           )}
 
