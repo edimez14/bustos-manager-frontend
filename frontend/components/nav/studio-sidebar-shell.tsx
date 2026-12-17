@@ -19,6 +19,7 @@ import {
   ArrowRightLeft,
   BarChart3,
   BookOpen,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -284,6 +285,12 @@ export function StudioSidebarShell({
                       )}
                       <Icon className="h-4 w-4 shrink-0" />
                       {!collapsed && <span className="truncate">{item.label}</span>}
+                      {!collapsed && !!item.subItems?.length && (
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={`ml-auto h-4 w-4 shrink-0 transition-transform ${active ? "" : "-rotate-90"}`}
+                        />
+                      )}
                     </Link>
                     {active && !collapsed && item.subItems && item.subItems.length > 0 && (
                       <ul className="mt-1 space-y-0.5 border-l border-white/10 pl-3 ml-4">
