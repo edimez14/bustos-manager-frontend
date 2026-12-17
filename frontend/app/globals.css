@@ -326,9 +326,16 @@
 .global-controls :is(input,textarea,select):focus{outline:2px solid #c99354;outline-offset:1px}
 
 /* El cuerpo ocupa la columna de lectura medida por la plantilla. */
-.inline-article-body { min-width:0; color:#303844; overflow-wrap:anywhere; }
-.inline-article-body .cms-prosemirror-blog { min-height:9rem; padding:0; font-size:1.125rem; line-height:1.8; }
-.inline-article-body .cms-prosemirror-blog p { margin:0 0 1.2em; }
+@font-face {
+  font-family: "Article Montserrat";
+  src: url("./montserrat.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+.inline-article-body { min-width:0; color:#202630; overflow-wrap:anywhere; }
+.inline-article-body .cms-prosemirror-blog { min-height:9rem; padding:0; font-family:"Article Montserrat",Arial,sans-serif; font-size:inherit; line-height:1.8; }
+.inline-article-body .cms-prosemirror-blog > p { margin:0 0 1.25em; }
+.inline-article-body .cms-prosemirror-blog > p:last-of-type { margin-bottom:0; }
 .inline-article-body .cms-prosemirror-blog > p:only-child:has(>br:only-child)::before {
   content:"Empieza a escribir aquí…"; pointer-events:none; color:#796e61; float:left; height:0;
 }
