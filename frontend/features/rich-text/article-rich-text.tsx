@@ -396,7 +396,7 @@ function LibraryImageNodeView({ node, updateAttributes, deleteNode, selected, ed
               : "hover:ring-2 hover:ring-[#c99354]/60"
         }`}
       >
-        <div className={selected || controlsOpen ? "fixed inset-x-0 top-[min(18dvh,8rem)] z-50 flex justify-center pointer-events-none" : "sticky top-24 z-30 h-0"}>
+        <div className={selected || controlsOpen ? "fixed inset-x-0 bottom-4 z-50 flex justify-center pointer-events-none" : "sticky top-24 z-30 h-0"}>
           <div className={`pointer-events-auto flex max-w-[calc(100vw-2rem)] flex-col items-center ${selected||controlsOpen?"":"absolute right-0 top-1"}`} style={{width:controlsOpen ? "26rem" : "max-content"}} onMouseDown={event=>event.stopPropagation()}>
         <div className="flex items-center gap-1 rounded-full border border-white/15 bg-[#201915]/95 p-1 text-[11px] text-[#fbf8f3] shadow-lg">
           <button type="button" title="Subir imagen" aria-label="Subir imagen" className="px-2 text-base" onClick={() => moveBlock("up")}>↑</button>
