@@ -1,4 +1,5 @@
 // código nuevo edizon
+import { contentLocale } from "../../lib/content-locale";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BarChart3, BookOpen, ExternalLink, FileText, Pencil, Plus } from "lucide-react";
@@ -9,21 +10,23 @@ import { previewRenderer } from "../../features/preview/renderer-origin";
 import { getAdminSession } from "../../lib/admin-session";
 import { draftDate, draftKinds } from "../../lib/drafts";
 
-type RecentDraft = {
+type DashboardDraft = {
   contentId: string;
   title: string;
   updatedAt: string;
   content: { kind: string };
 };
 
-async function recentDrafts(origin: string, headers: { Cookie: string }) {
-  const response = await fetch(new URL("/api/admin/dashboard/drafts", origin), {
+async function dashboardDrafts(origin: string, headers: { Cookie: string }, recent: boolean, locale: string) {
+  const path = recent ? "/api/admin/dashboard/drafts" : `/api/admin/catalog?locale=${locale}&sort=path&pageSize=24`;
+  const response = await fetch(new URL(path, origin), {
     cache: "no-store", headers,
   });
   if (response.status === 401) redirect("/acceso");
   if (response.status === 403) return null;
   if (!response.ok) throw new Error("No se pudieron cargar los borradores");
-  return await response.json() as RecentDraft[];
+  const data = await response.json();
+  return (recent ? data : data.items) as DashboardDraft[];
 }
 
 async function weeklySummary(origin: string, headers: { Cookie: string }) {
@@ -38,11 +41,14 @@ async function weeklySummary(origin: string, headers: { Cookie: string }) {
   }
 }
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ vista?: string; locale?: string }> }) {
+  const query = await searchParams;
+  const recent = query.vista === "recientes";
+  const locale = await contentLocale(query.locale);
   const { user, origin, headers } = await getAdminSession();
   const canReadContent = user.permissions.includes("content.read");
   const [drafts, traffic] = await Promise.all([
-    canReadContent ? recentDrafts(origin, headers) : null,
+    canReadContent ? dashboardDrafts(origin, headers, recent, locale) : null,
     canReadContent ? weeklySummary(origin, headers) : null,
   ]);
   const siteOrigin = previewRenderer() ?? "http://127.0.0.1:3431";
@@ -113,11 +119,12 @@ export default async function Home() {
         {/* Recent Drafts */}
         {drafts && (
           <section className={`cms-card flex min-w-0 flex-col p-5 2xl:p-7 ${traffic ? "lg:col-span-7" : "lg:col-span-12"}`} aria-labelledby="recent-drafts">
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 id="recent-drafts" className="text-base xl:text-lg font-bold text-cms-text">Contenido reciente</h2>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 id="recent-drafts" className="text-base xl:text-lg font-bold text-cms-text">{recent ? "Contenido reciente" : "Páginas del sitio"}</h2>
               <div className="flex items-center gap-3 text-xs xl:text-sm font-semibold text-cms-action">
-                <Link href="/paginas" className="hover:underline">Páginas</Link>
-                <Link href="/articulos" className="hover:underline">Entradas</Link>
+                <Link href={recent ? `/?locale=${locale}` : `/?vista=recientes&locale=${locale}`} className="hover:underline">{recent ? "Páginas" : "Recientes"}</Link>
+                <Link href={`/paginas?locale=${locale}`} className="hover:underline">Todas las páginas</Link>
+                <Link href={`/articulos?locale=${locale}`} className="hover:underline">Blog</Link>
               </div>
             </div>
             {drafts.length === 0 ? (
@@ -125,7 +132,7 @@ export default async function Home() {
                 <Feedback state="empty" message="Todavía no hay borradores para editar." />
               </div>
             ) : (
-              <ul className="divide-y divide-cms-border">
+              <ul className="divide-y divide-cms-border xl:max-h-[calc(100dvh-17rem)] xl:overflow-y-auto xl:pr-2">
                 {drafts.map((draft) => (
                   <li key={draft.contentId} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                     <div className="min-w-0">

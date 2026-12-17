@@ -78,7 +78,7 @@ export default async function Catalog({
   const locale = await contentLocale(search.locale);
   const status = search.status === "published" || search.status === "draft" ? search.status : "";
   const q = typeof search.q === "string" ? search.q.trim().slice(0, 100) : "";
-  const sort = search.sort === "title" || search.sort === "path" ? search.sort : "recent";
+  const sort = search.sort === "title" || search.sort === "recent" ? search.sort : "path";
   const page = typeof search.page === "string" && /^[1-9]\d{0,7}$/.test(search.page) ? search.page : "1";
 
   const params = new URLSearchParams({ page });
@@ -86,9 +86,9 @@ export default async function Catalog({
   if (locale) params.set("locale", locale);
   if (status) params.set("status", status);
   if (q) params.set("q", q);
-  if (sort !== "recent") params.set("sort", sort);
+  params.set("sort", sort);
 
-  const response = await adminGet(`/api/admin/catalog?${params}`, "content.read");
+  const response = await adminGet(`/api/admin/catalog?pageSize=24&${params}`, "content.read");
   if (!response.ok) throw new Error("No se pudieron consultar los borradores");
   const result = await response.json() as CatalogPage;
   const pages = Math.ceil(result.total / result.pageSize);
@@ -100,7 +100,7 @@ export default async function Catalog({
     if (locale) next.set("locale", locale);
     if (status) next.set("status", status);
     if (q) next.set("q", q);
-    if (sort !== "recent") next.set("sort", sort);
+    if (sort !== "path") next.set("sort", sort);
     const qs = next.toString();
     return qs ? `/paginas?${qs}` : "/paginas";
   }

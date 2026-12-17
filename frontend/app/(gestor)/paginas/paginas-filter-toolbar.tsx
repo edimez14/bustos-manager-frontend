@@ -40,7 +40,7 @@ export function PaginasFilterToolbar({ kind, locale, status, q, sort }: ToolbarP
     if (next.locale) params.set("locale", next.locale);
     if (next.status) params.set("status", next.status);
     if (next.q) params.set("q", next.q);
-    if (next.sort && next.sort !== "recent") params.set("sort", next.sort);
+    if (next.sort && next.sort !== "path") params.set("sort", next.sort);
     const qs = params.toString();
     router.push(qs ? `/paginas?${qs}` : "/paginas");
   }
@@ -50,7 +50,7 @@ export function PaginasFilterToolbar({ kind, locale, status, q, sort }: ToolbarP
     applyFilters({ q: queryText.trim() });
   }
 
-  const hasFilters = Boolean(kind || locale === "en" || status || q || (sort && sort !== "recent"));
+  const hasFilters = Boolean(kind || locale === "en" || status || q || (sort && sort !== "path"));
 
   return (
     <div className="cms-card grid gap-3 p-4">
