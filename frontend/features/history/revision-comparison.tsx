@@ -14,7 +14,7 @@ type Revision = HistoryEntry & {
 };
 
 export type HistoryData = {
-  kind:string;locale:string;original?: number;
+  kind:string;locale:string;original?: number;originalId?: string;
   entries: HistoryEntry[];
   next: number | null;
   current: Revision | null;

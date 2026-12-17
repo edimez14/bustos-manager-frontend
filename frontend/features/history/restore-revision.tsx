@@ -6,11 +6,12 @@ import { useState } from "react";
 import { Confirmation } from "../../components/dialogs/confirmation";
 import { Feedback } from "../../components/feedback/feedback";
 
-export function RestoreRevision({ returnTo, id, revisionId, sequence, lockVersion }: {
+export function RestoreRevision({ returnTo, id, revisionId, sequence, lockVersion, original = false }: {
   returnTo?:string; id: string;
   revisionId: string;
   sequence: number;
   lockVersion: number;
+  original?: boolean;
 }) {
   const router = useRouter();
   const [trigger, setTrigger] = useState<HTMLButtonElement>();
@@ -48,16 +49,17 @@ export function RestoreRevision({ returnTo, id, revisionId, sequence, lockVersio
   }
 
   return (
-    <section className="mt-8 grid gap-3" aria-labelledby="restore-title">
-      <h2 className="text-xl font-semibold" id="restore-title">Restaurar revisión {sequence}</h2>
+    <section className="grid gap-3" aria-label={original ? "Restaurar original" : `Restaurar revisión ${sequence}`}>
       {state === "saved"
         ? <Link className="inline-flex min-h-touch items-center underline" href={base}>Abrir el borrador restaurado</Link>
         : <button type="button" className="min-h-touch w-fit rounded-lg border px-3 font-medium"
-          disabled={state === "saving"} onClick={(event) => setTrigger(event.currentTarget)}>Restaurar como borrador</button>}
+          disabled={state === "saving"} onClick={(event) => setTrigger(event.currentTarget)}>{original ? "Restaurar original como borrador" : `Restaurar revisión ${sequence} como borrador`}</button>}
       <Feedback state={state} message={message} />
       {trigger && <Confirmation
         title={`¿Restaurar la revisión ${sequence}?`}
-        description="Al restaurar el original de una página también se restaura su traducción vinculada. Revisa el borrador y pulsa Publicar para actualizar el sitio."
+        description={original
+          ? "La copia reemplazará el borrador actual y puede restaurar también su traducción vinculada. Revisa el resultado antes de publicar."
+          : "La revisión reemplazará el borrador actual. Revisa el resultado antes de publicar."}
         confirmLabel="Confirmar restauración"
         returnFocus={trigger}
         onCancel={() => setTrigger(undefined)}
