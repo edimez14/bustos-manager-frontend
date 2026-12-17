@@ -85,6 +85,7 @@ export function PaginasFilterToolbar({ kind, locale, status, q, sort }: ToolbarP
             className="min-h-touch rounded-lg border border-cms-border bg-cms-surface px-3 py-2 text-xs font-semibold text-cms-text"
           >
             
+            <option value="all">Todos los idiomas</option>
             <option value="es">Español (ES)</option>
             <option value="en">Inglés (EN)</option>
           </select>

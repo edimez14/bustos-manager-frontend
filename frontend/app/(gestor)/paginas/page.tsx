@@ -51,6 +51,7 @@ export default async function Catalog({
   const search = await searchParams;
   const kind = typeof search.kind === "string" && Object.hasOwn(filters, search.kind) ? search.kind : "";
   const locale = await contentLocale(search.locale);
+  const catalogLocale = search.locale === "all" ? "all" : locale;
   const status = search.status === "published" || search.status === "draft" ? search.status : "";
   const q = typeof search.q === "string" ? search.q.trim().slice(0, 100) : "";
   const sort = search.sort === "title" || search.sort === "recent" ? search.sort : "path";
@@ -58,12 +59,12 @@ export default async function Catalog({
 
   const params = new URLSearchParams({ page });
   if (kind) params.set("kind", kind);
-  if (locale) params.set("locale", locale);
+  if (catalogLocale !== "all") params.set("locale", catalogLocale);
   if (status) params.set("status", status);
   if (q) params.set("q", q);
   params.set("sort", sort);
 
-  const response = await adminGet(`/api/admin/catalog?includeArticles=1&pageSize=48&${params}`, "content.read");
+  const response = await adminGet(`/api/admin/catalog?includeArticles=1&pageSize=100&${params}`, "content.read");
   if (!response.ok) throw new Error("No se pudieron consultar los borradores");
   const result = await response.json() as CatalogPage;
   const pages = Math.ceil(result.total / result.pageSize);
@@ -72,7 +73,7 @@ export default async function Catalog({
   function filterHref(nextKind: string) {
     const next = new URLSearchParams();
     if (nextKind) next.set("kind", nextKind);
-    if (locale) next.set("locale", locale);
+    next.set("locale", catalogLocale);
     if (status) next.set("status", status);
     if (q) next.set("q", q);
     if (sort !== "path") next.set("sort", sort);
@@ -163,7 +164,7 @@ export default async function Catalog({
           </div>
         </div>
 
-        <PaginasFilterToolbar kind={kind} locale={locale} status={status} q={q} sort={sort} />
+        <PaginasFilterToolbar kind={kind} locale={catalogLocale} status={status} q={q} sort={sort} />
 
         {result.items.length ? (
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
