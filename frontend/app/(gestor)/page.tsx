@@ -1,5 +1,6 @@
 // código nuevo edizon
 import { contentLocale } from "../../lib/content-locale";
+import { GLOBAL_PART_CARDS } from "./paginas/global-parts";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BarChart3, BookOpen, ExternalLink, FileText, Pencil, Plus } from "lucide-react";
@@ -18,7 +19,7 @@ type DashboardDraft = {
 };
 
 async function dashboardDrafts(origin: string, headers: { Cookie: string }, recent: boolean, locale: string) {
-  const path = recent ? "/api/admin/dashboard/drafts" : `/api/admin/catalog?locale=${locale}&sort=path&pageSize=24`;
+  const path = recent ? "/api/admin/dashboard/drafts" : `/api/admin/catalog?locale=${locale}&sort=path&includeArticles=1&pageSize=48`;
   const response = await fetch(new URL(path, origin), {
     cache: "no-store", headers,
   });
@@ -51,6 +52,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
     canReadContent ? dashboardDrafts(origin, headers, recent, locale) : null,
     canReadContent ? weeklySummary(origin, headers) : null,
   ]);
+  const globalParts = !recent && user.permissions.includes("settings.manage") ? GLOBAL_PART_CARDS : [];
   const siteOrigin = previewRenderer() ?? "http://127.0.0.1:3431";
 
   return (
@@ -120,14 +122,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
         {drafts && (
           <section className={`cms-card flex min-w-0 flex-col p-5 2xl:p-7 ${traffic ? "lg:col-span-7" : "lg:col-span-12"}`} aria-labelledby="recent-drafts">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <h2 id="recent-drafts" className="text-base xl:text-lg font-bold text-cms-text">{recent ? "Contenido reciente" : "Páginas del sitio"}</h2>
+              <h2 id="recent-drafts" className="text-base xl:text-lg font-bold text-cms-text">{recent ? "Contenido reciente" : `Contenido del sitio (${drafts.length + globalParts.length})`}</h2>
               <div className="flex items-center gap-3 text-xs xl:text-sm font-semibold text-cms-action">
                 <Link href={recent ? `/?locale=${locale}` : `/?vista=recientes&locale=${locale}`} className="hover:underline">{recent ? "Páginas" : "Recientes"}</Link>
                 <Link href={`/paginas?locale=${locale}`} className="hover:underline">Todas las páginas</Link>
                 <Link href={`/articulos?locale=${locale}`} className="hover:underline">Blog</Link>
               </div>
             </div>
-            {drafts.length === 0 ? (
+            {drafts.length === 0 && globalParts.length === 0 ? (
               <div className="grid flex-1 items-center py-8 text-center">
                 <Feedback state="empty" message="Todavía no hay borradores para editar." />
               </div>
@@ -152,6 +154,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
                       <Pencil className="h-3.5 w-3.5" />
                       <span>Editar</span>
                     </Link>
+                  </li>
+                ))}
+                {globalParts.map(({ href, title, Icon }) => (
+                  <li key={href} className="flex items-center justify-between gap-3 py-3">
+                    <Link href={href + "&idioma=" + locale} className="flex items-center gap-2 text-sm font-semibold hover:underline">
+                      <Icon className="h-4 w-4" />{title}
+                    </Link>
+                    <span className="text-xs text-cms-muted">Parte global</span>
                   </li>
                 ))}
               </ul>

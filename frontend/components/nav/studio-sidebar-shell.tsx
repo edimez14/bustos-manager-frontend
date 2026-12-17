@@ -6,7 +6,9 @@ Qué hace paso a paso: evalúa la ruta actual, muestra la barra superior y later
 */
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
+import favicon from "../../app/icon.png";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "next/navigation";
 // código nuevo edizon
@@ -151,10 +153,8 @@ export function StudioSidebarShell({
             href="/"
             className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 text-xs font-semibold text-white transition hover:bg-white/10 lg:min-h-8 lg:min-w-0"
           >
-            <span className="grid h-5 w-5 place-items-center rounded bg-cms-action font-serif text-xs font-bold text-white">
-              B
-            </span>
-            <span className="hidden sm:inline">Bustos Abogados</span>
+            <Image src={favicon} alt="" width={24} height={24} unoptimized className="size-5 shrink-0 rounded object-contain" />
+            <span className="sr-only sm:not-sr-only">Bustos Abogados</span>
           </Link>
 
           {lang && <ContentLanguage locale={lang} onSwitch={async()=>{

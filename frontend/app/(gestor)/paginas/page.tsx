@@ -1,7 +1,8 @@
 import { contentLocale } from "../../../lib/content-locale";
 // código nuevo edizon
 import Link from "next/link";
-import { LayoutPanelTop, Mail, Megaphone, PanelBottom, Trash2 } from "lucide-react";
+import { GLOBAL_PART_CARDS } from "./global-parts";
+import { Trash2 } from "lucide-react";
 import { Feedback } from "../../../components/feedback/feedback";
 import { ContentVisualPreviewCard } from "../../../components/content/content-visual-preview-card";
 import { previewRenderer } from "../../../features/preview/renderer-origin";
@@ -29,33 +30,7 @@ type CatalogPage = {
   pageSize: number;
 };
 
-const GLOBAL_PART_CARDS = [
-  {href:"/partes-globales?tab=blog",title:"Plantilla del blog",desc:"Diseño de artículos, contacto y secciones relacionadas.",Icon:LayoutPanelTop},
-  {
-    href: "/partes-globales?tab=header",
-    title: "Encabezado (Header)",
-    desc: "Barra superior, logo, menú, desplegables y vista móvil.",
-    Icon: LayoutPanelTop,
-  },
-  {
-    href: "/partes-globales?tab=footer",
-    title: "Pie de página (Footer)",
-    desc: "Columnas, enlaces, redes, sedes y textos legales.",
-    Icon: PanelBottom,
-  },
-  {
-    href: "/partes-globales?tab=anuncios",
-    title: "Anuncios del sitio",
-    desc: "Banners o avisos con imagen y enlace en las páginas que elijas.",
-    Icon: Megaphone,
-  },
-  {
-    href: "/partes-globales?tab=formulario",
-    title: "Formulario de contacto",
-    desc: "Campos, textos, WhatsApp, correo destino y envíos.",
-    Icon: Mail,
-  },
-];
+const filters = { ...catalogLabels, ARTICLE: draftKinds.ARTICLE };
 
 export default async function Catalog({
   searchParams,
@@ -74,7 +49,7 @@ export default async function Catalog({
 }) {
   const { user } = await getAdminSession();
   const search = await searchParams;
-  const kind = typeof search.kind === "string" && Object.hasOwn(catalogLabels, search.kind) ? search.kind : "";
+  const kind = typeof search.kind === "string" && Object.hasOwn(filters, search.kind) ? search.kind : "";
   const locale = await contentLocale(search.locale);
   const status = search.status === "published" || search.status === "draft" ? search.status : "";
   const q = typeof search.q === "string" ? search.q.trim().slice(0, 100) : "";
@@ -88,7 +63,7 @@ export default async function Catalog({
   if (q) params.set("q", q);
   params.set("sort", sort);
 
-  const response = await adminGet(`/api/admin/catalog?pageSize=24&${params}`, "content.read");
+  const response = await adminGet(`/api/admin/catalog?includeArticles=1&pageSize=48&${params}`, "content.read");
   if (!response.ok) throw new Error("No se pudieron consultar los borradores");
   const result = await response.json() as CatalogPage;
   const pages = Math.ceil(result.total / result.pageSize);
@@ -163,7 +138,7 @@ export default async function Catalog({
       <section aria-labelledby="catalog-drafts" className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="catalog-drafts" className="text-lg font-bold text-cms-text">
-            Páginas del sitio ({result.total})
+            Páginas y artículos ({result.total})
           </h2>
           <div className="flex flex-wrap gap-1.5" role="navigation" aria-label="Filtrar por tipo">
             <Link
@@ -174,7 +149,7 @@ export default async function Catalog({
             >
               Todos
             </Link>
-            {Object.entries(catalogLabels).map(([value, label]) => (
+            {Object.entries(filters).map(([value, label]) => (
               <Link
                 key={value}
                 href={filterHref(value)}
@@ -208,7 +183,7 @@ export default async function Catalog({
                 dateIso={item.updatedAt}
                 dateLabel={draftDate.format(new Date(item.updatedAt))}
                 editHref={`/borradores/${item.contentId}`}
-                editLabel="Editar secciones"
+                editLabel={item.content.kind === "ARTICLE" ? "Editar artículo" : "Editar secciones"}
                 deleteSlot={
                   user.permissions.includes("content.write") && user.permissions.includes("content.publish") ? (
                     <DeleteContentRowButton
