@@ -487,7 +487,7 @@ export function CanvaContextualTopToolbar({
       <div className="relative flex flex-wrap items-center gap-1.5 border-b border-cms-border bg-cms-surface px-3 py-1.5">
         {backToSectionBtn}
         <span className="inline-flex items-center gap-1 rounded-md bg-cms-surface-alt px-2 py-1 text-[11px] font-bold text-cms-action">
-          <Sparkles className="h-3.5 w-3.5" /> Carrusel del Hero
+          <Sparkles className="h-3.5 w-3.5" /> Carrusel
         </span>
 
         <select
@@ -1453,7 +1453,7 @@ export function CanvaContextualTopToolbar({
         <button type="button" onClick={() => togglePop("bg-section")} className={btnBase}>
           <Palette className="h-3.5 w-3.5 text-cms-action" />
           <span className="h-3.5 w-3.5 rounded-full border border-cms-border-strong" style={{ backgroundColor: st.background || "#fbf8f3" }} />
-          Fondo de sección
+          Fondo
         </button>
         <PopoverShell open={openPop === "bg-section"} onClose={() => setOpenPop(null)} title="Fondo de la sección">
           <ColorPaletteControl
@@ -1494,7 +1494,7 @@ export function CanvaContextualTopToolbar({
 
       <div className="relative">
         <button type="button" onClick={() => togglePop("section-typo")} className={btnBase}>
-          <Type className="h-3.5 w-3.5" /> Tipografía y colores
+          <Type className="h-3.5 w-3.5" /> Tipografía
         </button>
         <PopoverShell open={openPop === "section-typo"} onClose={() => setOpenPop(null)} title="Estilo global de la sección">
           <label className="grid gap-1">
@@ -1526,7 +1526,7 @@ export function CanvaContextualTopToolbar({
 
       <div className="relative">
         <button type="button" onClick={() => togglePop("anim")} className={`${btnBase} ${st.animation && st.animation !== "none" ? btnActive : ""}`}>
-          <Sparkles className="h-3.5 w-3.5" /> Animar sección
+          <Sparkles className="h-3.5 w-3.5" /> Animación
         </button>
         <PopoverShell open={openPop === "anim"} onClose={() => setOpenPop(null)} title="Animación de la sección">
           <div className="grid grid-cols-2 gap-1.5">
@@ -1547,6 +1547,32 @@ export function CanvaContextualTopToolbar({
         </PopoverShell>
       </div>
 
+      {/* código nuevo edizon */}
+      <button type="button" disabled={!canWrite} onClick={onOpenElementsDrawer} className="inline-flex items-center gap-1.5 rounded-lg border border-cms-action/30 bg-cms-action/10 px-2.5 py-1.5 text-xs font-semibold text-cms-action hover:bg-cms-action/20">
+        <Plus className="h-3.5 w-3.5" /> Agregar elemento
+      </button>
+
+      {block.type === "hero" && (
+        <button type="button" disabled={!canWrite} onClick={onOpenHeroCarouselEditor} className="inline-flex items-center gap-1.5 rounded-lg bg-cms-action px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95">
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>Carrusel{block.data.carouselEnabled === false ? " (oculto)" : ""}</span>
+        </button>
+      )}
+
+      <button type="button" disabled={!canWrite} onClick={onOpenComplexEditor} className="inline-flex items-center gap-1.5 rounded-lg border border-cms-border bg-cms-surface-alt px-2.5 py-1.5 text-xs font-semibold hover:border-cms-action">
+        <PenLine className="h-3.5 w-3.5" />
+        {block.type === "rich-text"
+          ? "Editar texto del artículo"
+          : block.type === "brand-grid"
+            ? "Editar marcas y logos"
+            : block.type === "carousel"
+              ? "Editar diapositivas del carrusel"
+              : "Editar sección"}
+      </button>
+
+      <details className="relative ml-auto">
+        <summary className="cursor-pointer rounded-lg border border-cms-border px-3 py-1.5 text-xs">Más opciones</summary>
+        <div className="absolute right-0 z-50 mt-1 grid min-w-48 gap-2 rounded-xl border border-cms-border bg-white p-3 shadow-xl">
       {variants.length > 1 && (
         <select
           aria-label="Variante de diseño de sección"
@@ -1560,32 +1586,11 @@ export function CanvaContextualTopToolbar({
         </select>
       )}
 
-      {/* código nuevo edizon */}
-      <button type="button" disabled={!canWrite} onClick={onOpenElementsDrawer} className="inline-flex items-center gap-1.5 rounded-lg border border-cms-action/30 bg-cms-action/10 px-2.5 py-1.5 text-xs font-semibold text-cms-action hover:bg-cms-action/20">
-        <Plus className="h-3.5 w-3.5" /> Agregar elemento
-      </button>
-
-      {block.type === "hero" && (
-        <button type="button" disabled={!canWrite} onClick={onOpenHeroCarouselEditor} className="inline-flex items-center gap-1.5 rounded-lg bg-cms-action px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95">
-          <Sparkles className="h-3.5 w-3.5" />
-          <span>Carrusel del Hero{block.data.carouselEnabled === false ? " (oculto)" : ""}</span>
-        </button>
-      )}
-
-      <button type="button" disabled={!canWrite} onClick={onOpenComplexEditor} className="inline-flex items-center gap-1.5 rounded-lg border border-cms-border bg-cms-surface-alt px-2.5 py-1.5 text-xs font-semibold hover:border-cms-action">
-        <PenLine className="h-3.5 w-3.5" />
-        {block.type === "rich-text"
-          ? "Editar texto del artículo"
-          : block.type === "brand-grid"
-            ? "Editar marcas y logos"
-            : block.type === "carousel"
-              ? "Editar diapositivas del carrusel"
-              : "Contenido de sección"}
-      </button>
-
       <button type="button" disabled={!canWrite} onClick={onOpenSaveTemplate} className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-cms-action/30 bg-cms-action/10 px-2.5 py-1.5 text-xs font-semibold text-cms-action hover:bg-cms-action/20">
         Guardar como plantilla
       </button>
+        </div>
+      </details>
     </div>
   );
 }

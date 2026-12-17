@@ -28,6 +28,7 @@ export function CatalogForm({ locale = "es", article = false, autoFocusTitle = f
     setState("saving");
     const data = Object.fromEntries(new FormData(event.currentTarget));
 
+    if(article && !String(data.title || "").trim()) data.title=data.locale==="en"?"[Untitled draft]":"[Borrador sin título]";
     try {
       const response = await fetch(article ? "/api/admin/posts" : "/api/admin/catalog", {
         method: "POST",
@@ -45,6 +46,13 @@ export function CatalogForm({ locale = "es", article = false, autoFocusTitle = f
     }
   }
 
+  if(article)return <form onSubmit={create} className="flex items-center gap-2">
+    <input type="hidden" name="locale" value={locale}/>
+    <button type="submit" autoFocus={autoFocusTitle} disabled={state==="saving"} className="cms-btn-primary">
+      <Plus size={16}/>{state==="saving"?"Creando…":"Nuevo artículo"}
+    </button>
+    {state==="error" && <Feedback state={state} message={message}/>}
+  </form>;
   return (
     <section className="cms-card p-5" aria-label={article ? "Crear nuevo artículo" : "Crear nueva página"}>
       <h2 className="text-base font-bold text-cms-text">
@@ -61,10 +69,10 @@ export function CatalogForm({ locale = "es", article = false, autoFocusTitle = f
           <Field
             id="catalog-title"
             name="title"
-            label={article ? "Título del artículo" : "Título"}
+            label={article ? "Título del artículo (opcional)" : "Título"}
             placeholder={article ? "Ej. Cómo registrar una marca en 2026" : "Ej. Derecho Corporativo"}
             hint={`${titleLength}/180 caracteres`}
-            required
+            required={!article}
             maxLength={180}
             onChange={(event) => setTitleLength(event.target.value.length)}
           />

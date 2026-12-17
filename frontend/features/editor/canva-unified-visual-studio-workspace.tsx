@@ -5,6 +5,7 @@ Por qué este enfoque: elimina formularios pesados y separa la edición diaria d
 Qué hace paso a paso: sincroniza cada cambio visual en vivo mediante postMessage con el iframe de vista previa, soporta clic derecho contextual en el lienzo, guarda cada sección de forma atómica y permite publicar o administrar partes globales sin salir de la pantalla.
 */
 "use client";
+import { ContentLanguage } from "../editor/content-language";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -242,6 +243,21 @@ export function CanvaUnifiedVisualStudioWorkspace({
   const [viewport, setViewport] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [zoomPct, setZoomPct] = useState(100);
   const [editMode, setEditMode] = useState(true);
+  const [advanced,setAdvanced]=useState(false);
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    if(params.get("vista")==="1")setEditMode(false);
+    if(params.has("restaurada"))setFeedback({state:"saved",message:"Revisión "+params.get("restaurada")+" restaurada como borrador. Pulsa Publicar para actualizar el sitio."});
+  },[]);
+  useEffect(()=>{
+    function changeLanguage(event:MessageEvent){
+      if(event.origin!==renderer || event.source!==iframeRef.current?.contentWindow || event.data?.type!=="cms:language")return;
+      if(!peerId){setFeedback({state:"error",message:"Esta página todavía no tiene traducción."});return;}
+      void changeLocale();
+    }
+    window.addEventListener("message",changeLanguage);
+    return ()=>window.removeEventListener("message",changeLanguage);
+  });
 
   const [liveSlots, setLiveSlots] = useState<{ key: string; label: string; text: string }[]>([]);
   const [liveIcons, setLiveIcons] = useState<{ key: string; label: string }[]>([]);
@@ -811,6 +827,12 @@ export function CanvaUnifiedVisualStudioWorkspace({
   }, [id, version, writeLocalBackup]);
 
   // código nuevo edizon: guarda cambios actuales y devuelve si se completó para permitir cambiar de sección sin perder ediciones
+  async function changeLocale(){
+    if(dirty && !(await saveCurrentSection())) return;
+    await new Promise(resolve=>setTimeout(resolve,50));
+    window.location.assign("/borradores/"+peerId+(editMode?"":"?vista=1"));
+  }
+
   const saveCurrentSection = useCallback(async (keepTargetAfterSave = false, overrideLockVersion?: number): Promise<boolean> => {
     if (!current || saving.current || feedback?.state === "saving") return false;
     const def = draft.schema[current.type];
@@ -1285,7 +1307,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
         setSelectedCarousel(null);
         setSelectedNativeImage({ key: msg.imgKey, label: "Imagen" });
         setReplaceImageTarget("native-img");
-        setLeftTab("uploads");
+        setAdvanced(true);setLeftTab("uploads");
         return;
       }
       if (type === "cms:slot-updated" && msg.blockId === current?.id && typeof msg.slotKey === "string") {
@@ -1453,7 +1475,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
         } else if (action === "img-replace" && typeof msg.imgKey === "string") {
           setSelectedNativeImage({ key: msg.imgKey, label: "Imagen" });
           setReplaceImageTarget("native-img");
-          setLeftTab("uploads");
+          setAdvanced(true);setLeftTab("uploads");
         } else if (action === "img-z-up" && typeof msg.imgKey === "string") {
           pushHistory();
           const mKey = msg.imgKey;
@@ -1631,7 +1653,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-cms-background text-cms-text">
       {/* BARRA SUPERIOR PRINCIPAL LIMPIA */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-cms-border bg-cms-surface px-3 py-2 shadow-xs">
+      <header className="studio-compact flex flex-wrap items-center justify-between gap-2 border-b border-cms-border bg-cms-surface px-3 py-2 shadow-xs">
         <div className="flex min-w-0 items-center gap-2">
           <Link
             href={backHref}
@@ -1698,14 +1720,11 @@ export function CanvaUnifiedVisualStudioWorkspace({
                 className="inline-flex min-w-0 items-center gap-1 rounded-lg px-2 py-1 text-left hover:bg-cms-surface-alt"
                 title="Clic para cambiar nombre"
               >
-                <span className="max-w-[180px] truncate text-xs font-bold text-cms-text sm:max-w-[260px] sm:text-sm">{docTitle}</span>
+                <span className="max-w-[13vw] truncate text-xs font-bold text-cms-text">{docTitle}</span>
                 {canWrite && <Pencil className="h-3 w-3 shrink-0 text-cms-muted" />}
               </button>
             )}
-            <span className="rounded bg-cms-surface-alt px-1.5 py-0.5 text-[10px] font-bold uppercase text-cms-action ring-1 ring-cms-border">
-              {locale}
-            </span>
-            {peerId && <Link className="cms-btn-secondary text-xs" title="Cambiar idioma" onClick={e=>{if(dirty&&!window.confirm("Hay cambios sin guardar. ¿Cambiar de idioma y descartarlos?"))e.preventDefault()}} href={"/borradores/"+peerId}>{locale==="en"?"ES":"EN"}</Link>}
+          <ContentLanguage locale={locale} onSwitch={peerId?changeLocale:undefined}/>
             <span className={`hidden text-[11px] font-semibold sm:inline ${dirty ? "text-amber-700" : "text-emerald-700"}`}>
               {feedback?.state === "saving" ? "Guardando..." : dirty ? "Sin guardar" : "Guardado"}
             </span>
@@ -1713,7 +1732,23 @@ export function CanvaUnifiedVisualStudioWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="hidden items-center gap-0.5 rounded-lg border border-cms-border bg-cms-surface-alt p-0.5 md:flex">
+          <button
+            type="button"
+            onClick={() => setEditMode((v) => !v)}
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold ${
+              !editMode ? "border-cms-action bg-cms-action/10 text-cms-action" : "border-cms-border bg-cms-surface-alt text-cms-text"
+            }`}
+            title="Alternar entre modo edición directa y vista previa limpia"
+          >
+            <Eye className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{editMode ? "Vista previa" : "Volver a editar"}</span>
+          </button>
+
+          {editMode && <button className="cms-btn-secondary text-xs" aria-expanded={advanced} onClick={()=>setAdvanced(v=>!v)}>{advanced?"Cerrar diseño":"Diseño"}</button>}
+          <details className="relative z-40">
+            <summary className="cms-btn-secondary cursor-pointer text-xs">Más</summary>
+            <div className="absolute right-0 mt-2 grid w-56 gap-2 rounded-xl border border-cms-border bg-white p-3 shadow-xl" onClick={e=>e.currentTarget.closest("details")?.removeAttribute("open")}>
+          <div className="flex items-center gap-0.5 rounded-lg border border-cms-border bg-cms-surface-alt p-0.5 md:flex">
             {(["desktop", "tablet", "mobile"] as const).map((vp) => (
               <button
                 key={vp}
@@ -1728,18 +1763,6 @@ export function CanvaUnifiedVisualStudioWorkspace({
           </div>
 
           <button
-            type="button"
-            onClick={() => setEditMode((v) => !v)}
-            className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold ${
-              !editMode ? "border-cms-action bg-cms-action/10 text-cms-action" : "border-cms-border bg-cms-surface-alt text-cms-text"
-            }`}
-            title="Alternar entre modo edición directa y vista previa limpia"
-          >
-            <Eye className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{editMode ? "Vista previa" : "Volver a editar"}</span>
-          </button>
-
-          <button
             ref={detailsBtnRef}
             type="button"
             onClick={() => setDetailsOpen(true)}
@@ -1750,6 +1773,8 @@ export function CanvaUnifiedVisualStudioWorkspace({
           </button>
 
           <Link href={"/borradores/"+id+"/historial"} onClick={e=>{if(dirty&&!window.confirm("¿Salir sin guardar los cambios?"))e.preventDefault()}} className="cms-btn-secondary text-xs">Versiones y original</Link>
+            </div>
+          </details>
           {canWrite && (
             <button
               type="button"
@@ -1779,7 +1804,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
       {localBackupBanner && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-950">
           <span>
-            Hay un respaldo local sin guardar de esta sección ({new Date(localBackupBanner.savedAt).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })}).
+            Respaldo local ({new Date(localBackupBanner.savedAt).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })}).
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -1809,6 +1834,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
         </div>
       )}
 
+      {feedback?.state==="saved" && <div role="status" className="flex justify-between bg-emerald-50 px-4 py-2 text-sm text-emerald-900">{feedback.message}<button aria-label="Cerrar aviso" onClick={()=>setFeedback(undefined)}>×</button></div>}
       {feedback && feedback.state === "error" && (
         <div className="border-b border-red-200 bg-red-50 px-4 py-1.5 text-xs">
           <Feedback state="error" message={feedback.message} />
@@ -1816,7 +1842,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
       )}
 
       {/* BARRA CONTEXTUAL SUPERIOR DINÁMICA (oculta en Vista previa limpia) */}
-      {editMode && current && (
+      {editMode && (advanced||selectedElement||selectedSlot||selectedNativeImage) && current && (
         <CanvaContextualTopToolbar
           block={{ ...current, data, variant, style, edits, elements, textStyles, iconOverrides, imageOverrides, boxOverrides }}
           selectedElement={selectedElement}
@@ -1885,7 +1911,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
             setModalFocusMode("hero-carousel");
             setContentModalOpen(true);
           }}
-          onOpenElementsDrawer={() => setLeftTab("elements")}
+          onOpenElementsDrawer={() => {setAdvanced(true);setLeftTab("elements")}}
           onUpdateIconOverride={(iconKey, nextIcon) => {
             pushHistory();
             setIconOverrides((prev) => {
@@ -1908,13 +1934,13 @@ export function CanvaUnifiedVisualStudioWorkspace({
           onSetElementAsBackground={handleSetElementAsBackground}
           onOpenReplaceImage={() => {
             setReplaceImageTarget(selectedElement ? "element" : selectedNativeImage ? "native-img" : "section-bg");
-            setLeftTab("uploads");
+            setAdvanced(true);setLeftTab("uploads");
           }}
           onOpenComplexEditor={() => {
             setModalFocusMode("default");
             setContentModalOpen(true);
           }}
-          onOpenSaveTemplate={() => setLeftTab("templates")}
+          onOpenSaveTemplate={() => {setAdvanced(true);setLeftTab("templates")}}
           onPreviewAnimation={(anim, elId) => {
             if (!renderer || !current) return;
             iframeRef.current?.contentWindow?.postMessage({ type: "cms:preview-anim", blockId: current.id, elementId: elId, animation: anim }, renderer);
@@ -1925,7 +1951,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
 
       {/* CUERPO DEL ESTUDIO: PANEL 3 PESTAÑAS IZQUIERDO (oculto en Vista previa) + LIENZO PROTAGONISTA */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        {editMode && (
+        {editMode && advanced && (
           <CanvaLeftThreeTabDrawer
           draftId={id}
           lockVersion={version}

@@ -33,7 +33,13 @@ export function RestoreRevision({ returnTo, id, revisionId, sequence, lockVersio
         if (response.status === 409) router.refresh();
         throw new Error(response.status < 500 && typeof body?.message === "string" ? body.message : "No se pudo restaurar la revisión.");
       }
+      try {
+        for(const key of Object.keys(localStorage)) if(key.startsWith("cms-draft-backup:"+id+":") || key==="cms-article-backup:"+id) localStorage.removeItem(key);
+      } catch {}
       setState("saved");
+      const target=new URL(base,window.location.origin);
+      target.searchParams.set("restaurada",String(sequence));
+      window.location.assign(target.href);
       setMessage(`La revisión ${sequence} se restauró como borrador.`);
     } catch (error) {
       setState("error");
@@ -51,7 +57,7 @@ export function RestoreRevision({ returnTo, id, revisionId, sequence, lockVersio
       <Feedback state={state} message={message} />
       {trigger && <Confirmation
         title={`¿Restaurar la revisión ${sequence}?`}
-        description="Esta acción reemplazará el borrador actual. La revisión publicada seguirá disponible en el sitio."
+        description="Al restaurar el original de una página también se restaura su traducción vinculada. Revisa el borrador y pulsa Publicar para actualizar el sitio."
         confirmLabel="Confirmar restauración"
         returnFocus={trigger}
         onCancel={() => setTrigger(undefined)}

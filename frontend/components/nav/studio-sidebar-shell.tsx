@@ -7,8 +7,10 @@ Qué hace paso a paso: evalúa la ruta actual, muestra la barra superior y later
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "next/navigation";
 // código nuevo edizon
+import { ContentLanguage, rememberLanguage } from "../../features/editor/content-language";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
@@ -69,6 +71,15 @@ export function StudioSidebarShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const [lang,setLang]=useState("");
+  const params = useSearchParams();
+  useEffect(()=>{
+    const query=new URLSearchParams(location.search);
+    const pref=query.get("locale")||query.get("idioma")||document.cookie.match(/(?:^|; )bustos_locale=(en|es)/)?.[1];
+    setLang(pref==="en"?"en":"es");
+  },[pathname,params]);
+  const localized=(href:string)=>lang&&["/paginas","/articulos","/partes-globales"].includes(href)
+    ? href+(href==="/partes-globales"?"?idioma=":"?locale=")+lang : href;
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
@@ -146,8 +157,14 @@ export function StudioSidebarShell({
             <span className="hidden sm:inline">Bustos Abogados</span>
           </Link>
 
+          {lang && <ContentLanguage locale={lang} onSwitch={async()=>{
+            const next=lang==="en"?"es":"en";
+            rememberLanguage(next);
+            setLang(next);
+            if(["/paginas","/articulos"].includes(pathname)) location.assign(pathname+"?locale="+next);
+          }}/>}
           <a
-            href={siteOrigin}
+            href={lang==="en"?new URL("/en",siteOrigin).href:siteOrigin}
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Ver sitio público"
@@ -253,7 +270,7 @@ export function StudioSidebarShell({
                 return (
                   <li key={item.href}>
                     <Link
-                      href={item.href}
+                      href={localized(item.href)}
                       aria-current={active ? "page" : undefined}
                       title={collapsed ? item.label : undefined}
                       className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition ${
@@ -273,7 +290,7 @@ export function StudioSidebarShell({
                         {item.subItems.map((sub) => (
                           <li key={sub.href}>
                             <Link
-                              href={sub.href}
+                              href={localized(sub.href)}
                               className={`block rounded-md px-2 py-1.5 text-xs transition ${
                                 pathname === sub.href ? "font-semibold text-cms-gold" : "text-[#d4cdc7] hover:text-white"
                               }`}
@@ -298,7 +315,7 @@ export function StudioSidebarShell({
                     return (
                       <li key={item.href}>
                         <Link
-                          href={item.href}
+                          href={localized(item.href)}
                           aria-current={active ? "page" : undefined}
                           title={collapsed ? item.label : undefined}
                           className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition ${
@@ -342,7 +359,7 @@ export function StudioSidebarShell({
             return (
               <li key={item.href}>
                 <Link
-                  href={item.href}
+                  href={localized(item.href)}
                   aria-current={active ? "page" : undefined}
                   className={`flex min-h-14 flex-col items-center justify-center gap-1 border-t-2 px-1 py-1.5 text-[11px] font-semibold leading-tight transition ${
                     active
@@ -398,7 +415,7 @@ export function StudioSidebarShell({
                 return (
                   <li key={item.href}>
                     <Link
-                      href={item.href}
+                      href={localized(item.href)}
                       onClick={() => setMobileSheetOpen(false)}
                       className={`flex min-h-touch items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm font-medium ${
                         active
@@ -414,7 +431,7 @@ export function StudioSidebarShell({
               })}
               <li>
                 <a
-                  href={siteOrigin}
+                  href={lang==="en"?new URL("/en",siteOrigin).href:siteOrigin}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex min-h-touch items-center gap-2.5 rounded-xl border border-cms-border bg-cms-surface-alt px-3 py-2.5 text-sm font-medium text-cms-text"

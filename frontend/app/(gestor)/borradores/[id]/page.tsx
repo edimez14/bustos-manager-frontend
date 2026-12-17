@@ -94,7 +94,7 @@ export default async function DraftPage({ params, searchParams }: {
       )}
       {/* código nuevo edizon */}
       {draft.content.kind === "ARTICLE" ? (
-        <BlogArticleClassicEditorWorkspace
+        <BlogArticleClassicEditorWorkspace peerId={peerId}
           id={id}
           draft={editor}
           locale={draft.content.locale}

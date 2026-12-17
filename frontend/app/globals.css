@@ -318,3 +318,14 @@
 .global-controls :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {width:100%;box-sizing:border-box}
 .global-controls .grid.grid-cols-2:has(input[type=text],textarea,select),.global-controls .grid.grid-cols-3:has(select){grid-template-columns:minmax(0,1fr)}
 .global-controls :is(input,textarea,select):focus{outline:2px solid #c99354;outline-offset:1px}
+
+/* El cuerpo ocupa la columna de lectura medida por la plantilla. */
+.inline-article-body { min-width:0; color:#303844; overflow-wrap:anywhere; }
+.inline-article-body .cms-prosemirror-blog { min-height:9rem; padding:0; font-size:1.125rem; line-height:1.8; }
+.inline-article-body .cms-prosemirror-blog p { margin:0 0 1.2em; }
+.inline-article-body .cms-prosemirror-blog > p:only-child:has(>br:only-child)::before {
+  content:"Empieza a escribir aquí…"; pointer-events:none; color:#796e61; float:left; height:0;
+}
+.studio-compact :is(button, a, summary) { min-height:2.125rem; padding:.35rem .55rem; font-size:.78rem; }
+.studio-compact summary { list-style:none; }
+@media(max-width:850px){.studio-compact {gap:.25rem; padding:.375rem;} .studio-compact button[title="Clic para cambiar nombre"]{display:none}}

@@ -1,3 +1,4 @@
+import { contentLocale } from "../../../lib/content-locale";
 /*
 Por qué te di este código: página de servidor del CMS que carga las partes globales del sitio y el catálogo de páginas reales para editar Header, Footer, Anuncios y Formulario de contacto.
 Qué lógica usé: lee los parámetros tab e idioma de la URL, consulta en paralelo los ajustes de navegación/globales y el listado completo de páginas del idioma activo en NestJS y pasa todo al espacio cliente.
@@ -22,7 +23,7 @@ export default async function GlobalPartsPage({
   searchParams: Promise<{ tab?: string; idioma?: string }>;
 }) {
   const params = await searchParams;
-  const locale = params.idioma === "en" ? "en" : "es";
+  const locale = await contentLocale(params.idioma);
   const initialTab: GlobalPartsTab =
     typeof params.tab === "string" && VALID_TABS.has(params.tab as GlobalPartsTab)
       ? (params.tab as GlobalPartsTab)

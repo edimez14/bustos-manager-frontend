@@ -5,6 +5,7 @@ Por qué este enfoque: toma la rapidez y claridad editorial de los gestores de b
 Qué hace paso a paso: consolida el artículo en un documento continuo, permite editar título y slug arriba, redactar con herramientas tipográficas completas, revisar salud SEO, previsualizar en AutorIA Blog y publicar sin salir de la pantalla.
 */
 "use client";
+import { ContentLanguage } from "../editor/content-language";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -52,6 +53,7 @@ import { DuplicateArticle } from "./duplicate-article";
 type Grant = { token: string; revisionId: string; expiresAt: string };
 
 type ClassicArticleEditorProps = {
+  peerId?:string;
   id: string;
   draft: StudioDraft;
   locale: string;
@@ -71,7 +73,9 @@ type ClassicArticleEditorProps = {
   canArchive?: boolean;
 };
 
+type ArticleFields = {priority:number;map?:{imageId:string};profile?:{imageId:string}} & Record<string,unknown>;
 type ArticleSnapshot = {
+  articleFields:ArticleFields;
   title: string;
   eyebrow: string;
   intro: string;
@@ -163,12 +167,12 @@ function buildInitialArticleState(draft: StudioDraft): {
 } {
   const hero = draft.blocks.find((b) => b.type === "hero") ?? draft.blocks[0];
   const heroHeading = typeof hero?.data?.heading === "string" ? hero.data.heading : "";
-  const title = draft.title || heroHeading || "";
+  const title = ["[Borrador sin título]","[Untitled draft]"].includes(draft.title) ? "" : draft.title || heroHeading || "";
   const eyebrow = typeof hero?.data?.eyebrow === "string" ? hero.data.eyebrow : "";
   const intro = typeof hero?.data?.intro === "string" ? hero.data.intro : "";
   const coverImageId = typeof hero?.data?.imageId === "string" ? hero.data.imageId : null;
 
-  const imageLayout = String(hero?.data?.imageLayout ?? "");
+  const imageLayout = "right";
   const position = String(hero?.data?.imagePosition ?? "");
   const imagePosition = /^\d+% \d+%$/.test(position) ? position : "50% 50%";
   const richBlocks = draft.blocks.filter((b) => b.type === "rich-text");
@@ -215,6 +219,7 @@ function buildInitialArticleState(draft: StudioDraft): {
 
   return {
     snapshot: {
+      articleFields:{priority:0,...(hero?.data?.articleFields as Partial<ArticleFields>)},
       title,
       eyebrow,
       intro,
@@ -272,7 +277,7 @@ function SidebarAccordion({
 // Pasos: separa barra fija superior, panel lateral con scroll independiente, lienzo centrado con título + slug en línea + editor rico e índice oculto.
 // Cómo cambiarla: añade nuevas comprobaciones al checklist de salud o nuevos acordeones laterales según evolucionen las guías editoriales.
 export function BlogArticleClassicEditorWorkspace({
-  id,
+  id, peerId,
   draft,
   locale,
   backHref,
@@ -296,7 +301,24 @@ export function BlogArticleClassicEditorWorkspace({
   const [title, setTitle] = useState(initial.snapshot.title);
   const [eyebrow, setEyebrow] = useState(initial.snapshot.eyebrow);
   const [intro, setIntro] = useState(initial.snapshot.intro);
-  const [imageLayout, setImageLayout] = useState(initial.snapshot.imageLayout);
+  const imageLayout="right";
+  const [articleFields,setArticleFields]=useState(initial.snapshot.articleFields);
+  const [artChoices,setArtChoices]=useState<Record<string,ImageSelection>>({});
+  const [ready,setReady]=useState(false);
+  const bodyRef=useRef<HTMLDivElement>(null);
+  const [layout,setLayout]=useState<{left:number;top:number;width:number;height:number}>();
+  useEffect(()=>{
+    const box=bodyRef.current;
+    if(!box || !renderer || !ready)return;
+    const observer=new ResizeObserver(()=>{
+      canvas.current?.contentWindow?.postMessage({type:"cms:body-height",height:box.offsetHeight},renderer);
+    });
+    observer.observe(box);
+    return ()=>observer.disconnect();
+  },[renderer,ready,layout?.width]);
+  const canvas=useRef<HTMLIFrameElement>(null);
+
+  const [canvasError,setCanvasError]=useState("");
   const [imagePosition, setImagePosition] = useState(initial.snapshot.imagePosition);
   const [focusX, focusY] = imagePosition.split(" ").map(part => parseInt(part, 10));
   const [coverImageId, setCoverImageId] = useState<string | null>(initial.snapshot.coverImageId);
@@ -325,8 +347,8 @@ export function BlogArticleClassicEditorWorkspace({
   const [feedback, setFeedback] = useState<{ state: "saving" | "saved" | "error"; message?: string }>();
   const [isSaving, setIsSaving] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
-  const [focusMode, setFocusMode] = useState(false);
-  const [openAccordion, setOpenAccordion] = useState<AccordionKey | null>("cover");
+  const [focusMode, setFocusMode] = useState(true);
+  const [openAccordion, setOpenAccordion] = useState<AccordionKey | null>(null);
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
   const [editorTocOpen, setEditorTocOpen] = useState(false);
 
@@ -377,7 +399,82 @@ export function BlogArticleClassicEditorWorkspace({
   // código nuevo edizon
   const tocContainerRef = useRef<HTMLDivElement>(null);
 
+  useEffect(()=>{
+    if(!renderer||!canvas.current)return;
+    const abort=new AbortController();
+    setReady(false);
+    (async()=>{
+      const params=new URLSearchParams({revisionId:id,source:"draft",origin:renderer});
+      const response=await fetch("/api/admin/v1/preview?"+params,{method:"POST",signal:abort.signal});
+      if(!response.ok)throw Error();
+      const grant:Grant=await response.json();
+      if(abort.signal.aborted||!canvas.current)return;
+      const form=window.document.createElement("form");
+      form.method="POST"; form.action=renderer+"/preview/session"; form.target=canvas.current.name;
+      for(const [name,value] of Object.entries({token:grant.token,snapshot:grant.revisionId,mode:"article"})){
+        const input=window.document.createElement("input");input.type="hidden";input.name=name;input.value=value;form.append(input);
+      }
+      window.document.body.append(form);form.submit();form.remove();
+    })().catch(()=>{if(!abort.signal.aborted)setCanvasError("No se pudo cargar la plantilla. Puedes seguir escribiendo aquí.")});
+    return ()=>abort.abort();
+  },[renderer,id,version]);
+
+  useEffect(()=>{
+    function receive(e:MessageEvent){
+      if(!renderer||e.origin!==renderer)return;
+      if(e.source===previewIframeRef.current?.contentWindow && e.data?.type==="cms:language"){
+        if(livePublishedPath && typeof e.data.href==="string" && /^\/(?![\/\\])/.test(e.data.href))previewIframeRef.current!.src=renderer+e.data.href;
+        else setPreviewError("El artículo aún no tiene una traducción publicada.");
+        return;
+      }
+      if(e.source!==canvas.current?.contentWindow)return;
+      if(e.data?.type==="cms:article-layout"){
+        const {left,top,width,height}=e.data;
+        if([left,top,width,height].every(Number.isFinite))setLayout({left,top,width,height});
+        return;
+      }
+      if(e.data?.type!=="cms:article")return;
+      const {key,value}=e.data;
+      if(key==="ready"){setReady(true);return}
+      if(!canWrite)return;
+
+      if(["cover","map","profile"].includes(key)&&canReadMedia){
+        setMediaModal({heading:"Elegir imagen del artículo",trigger:canvas.current,onPicked:s=>{
+          if(key==="cover"){setCoverChoice(s);setCoverImageId(s.mediaId)}
+          else {setArtChoices(prev=>({...prev,[key]:s}));setArticleFields(prev=>({...prev,[key]:{imageId:s.mediaId}}))}
+        }});
+        return;
+      }
+      if(typeof value!=="string")return;
+      if(key==="title")setTitle(value);
+      else if(key==="eyebrow")setEyebrow(value);
+      else if(key==="intro")setIntro(value);
+      else if(["backLabel","asideTitle","asideLabel","asideText","asideButton","sourceTitle","sourceText","contactTitle","contactText","phone","email","profileTitle","profileText","profileLink","byline"].includes(key))setArticleFields(prev=>({...prev,[key]:value}));
+    }
+    window.addEventListener("message",receive);
+    return ()=>window.removeEventListener("message",receive);
+  },[renderer,canWrite,canReadMedia,livePublishedPath]);
+  useEffect(()=>{
+    if(!coverImageId)setImages(prev=>{const next={...prev};delete next.cover;return next});
+  },[coverImageId]);
+  const [images,setImages]=useState<Record<string,string>>({});
+  useEffect(()=>{
+    let active=true;
+    for(const [key,selection] of Object.entries({...artChoices,cover:coverChoice})){
+      if(!selection || (key==="cover" && selection.mediaId===initial.snapshot.coverImageId))continue;
+      fetch("/api/admin/media/"+selection.mediaId+"/file").then(r=>{if(!r.ok)throw Error();return r.blob()}).then(blob=>{
+        const reader=new FileReader();
+        reader.onload=()=>{if(active)setImages(prev=>({...prev,[key]:String(reader.result)}))};
+        reader.readAsDataURL(blob);
+      }).catch(()=>{if(active)setCanvasError("La imagen no se pudo cargar.")});
+    }
+    return ()=>{active=false};
+  },[coverChoice,artChoices,initial.snapshot.coverImageId]);
+  useEffect(()=>{
+    if(ready && renderer)canvas.current?.contentWindow?.postMessage({type:"cms:article-values",write:canWrite,values:{...articleFields,title,intro,...(eyebrow?{eyebrow}:{})},images,coverImageId,imagePosition},renderer);
+  },[ready,renderer,canWrite,articleFields,title,intro,eyebrow,images,coverImageId,imagePosition]);
   const currentSnapshot: ArticleSnapshot = useMemo(() => ({
+    articleFields,
     title,
     eyebrow,
     intro,
@@ -386,7 +483,7 @@ export function BlogArticleClassicEditorWorkspace({
     imagePosition,
     document,
     notes,
-  }), [title, eyebrow, intro, coverImageId, imageLayout, imagePosition, document, notes]);
+  }), [articleFields, title, eyebrow, intro, coverImageId, imageLayout, imagePosition, document, notes]);
 
   const dirty = useMemo(() => !equalDraftValue(currentSnapshot, baseline), [currentSnapshot, baseline]);
 
@@ -540,6 +637,12 @@ export function BlogArticleClassicEditorWorkspace({
   // Para qué: evitar errores 409 y consolidar el contenido con migración segura de imágenes en servidor.
   // Pasos: valida título, filtra imágenes activas del doc, envía PATCH /article y actualiza versión/baseline.
   // Cómo cambiarla: añade nuevos campos de nivel superior en el payload si amplías ArticleSnapshot.
+  async function changeLocale(){
+    if(dirty && !(await saveArticle())) return;
+    await new Promise(resolve=>setTimeout(resolve,50));
+    window.location.assign("/borradores/"+peerId);
+  }
+
   const saveArticle = useCallback(async (): Promise<{ lockVersion: number } | null> => {
     if (!canWrite || savingRef.current) return null;
     if (!title.trim()) {
@@ -584,7 +687,8 @@ export function BlogArticleClassicEditorWorkspace({
           notes,
           lockVersion: version,
           baseRevisionId,
-          heroImageChoices,
+          articleFields,
+          heroImageChoices:[...heroImageChoices,...Object.entries(artChoices).map(([key,s])=>({path:"articleFields."+key+".imageId",id:s.mediaId,mode:s.mode,alt:s.alt}))],
           bodyImageChoices,
         }),
       });
@@ -606,6 +710,7 @@ export function BlogArticleClassicEditorWorkspace({
       }
 
       const savedSnapshot: ArticleSnapshot = {
+        articleFields,
         title: typeof result.title === "string" ? result.title : title.trim(),
         eyebrow,
         intro,
@@ -634,7 +739,7 @@ export function BlogArticleClassicEditorWorkspace({
     baseRevisionId,
     canWrite,
     clearLocalBackup,
-    coverChoice,
+    articleFields,artChoices,coverChoice,
     coverImageId,
     imageLayout,
     imagePosition,
@@ -877,6 +982,135 @@ export function BlogArticleClassicEditorWorkspace({
         </p>
       </div>
 
+      <div className="grid gap-2 p-4">
+              <div ref={tocContainerRef} className="relative">
+                <button
+                  type="button"
+                  aria-expanded={editorTocOpen}
+                  onClick={() => setEditorTocOpen((v) => !v)}
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-cms-border bg-cms-surface-alt px-2.5 text-xs font-semibold text-cms-text transition hover:border-cms-action"
+                  title="Ver esquema de subtítulos del artículo"
+                >
+                  <ListTree className="h-3.5 w-3.5 text-cms-action" />
+                  <span>Índice ({editorHeadings.length})</span>
+                </button>
+                {editorTocOpen && (
+                  <div
+                    role="dialog"
+                    aria-label="Índice del artículo"
+                    className="relative z-20 mt-1.5 w-full rounded-xl border border-cms-border-strong bg-white p-2.5 shadow-xl"
+                  >
+                    <div className="mb-1.5 flex items-center justify-between border-b border-cms-border px-1.5 pb-1.5">
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-cms-muted">Esquema del artículo</span>
+                      <button type="button" onClick={() => setEditorTocOpen(false)} className="text-[11px] font-semibold text-cms-action">Cerrar</button>
+                    </div>
+                    {editorHeadings.length > 0 ? (
+                      <ul className="max-h-60 space-y-0.5 overflow-y-auto">
+                        {editorHeadings.map((h) => (
+                          <li key={`${h.index}-${h.text}`}>
+                            <button
+                              type="button"
+                              onClick={() => jumpToEditorHeading(h.index)}
+                              className={`w-full truncate rounded-lg px-2 py-1.5 text-left text-xs hover:bg-cms-surface-alt ${
+                                h.level === 3 ? "pl-5 text-cms-muted" : "font-semibold text-cms-text"
+                              }`}
+                            >
+                              {h.text}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div className="space-y-1.5 px-1.5 py-2 text-xs leading-relaxed text-cms-muted">
+                        <p className="font-semibold text-cms-text">Aún no hay subtítulos en este artículo.</p>
+                        <p>
+                          Escribe <code className="rounded bg-cms-surface-alt px-1 font-mono text-cms-action"># </code> o{" "}
+                          <code className="rounded bg-cms-surface-alt px-1 font-mono text-cms-action">## </code> seguido de un espacio, o elige{" "}
+                          <strong>Título 2</strong> en la isla flotante para generar el índice automáticamente.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+              {/* Enlace / Slug en línea debajo del título (estilo rápido WordPress) */}
+              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-cms-surface-alt px-3 py-2 text-xs">
+                <Link2 className="h-3.5 w-3.5 shrink-0 text-cms-action" />
+                <span className="font-semibold text-cms-muted">Enlace:</span>
+                {inlineSlugEditing && !publishedNow ? (
+                  <div className="flex flex-1 flex-wrap items-center gap-1.5">
+                    <span className="text-cms-muted">{pathPrefix}</span>
+                    <input
+                      type="text"
+                      aria-label="URL corta en línea"
+                      value={inlineSlugValue}
+                      maxLength={120}
+                      onChange={(e) => setInlineSlugValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") { e.preventDefault(); void saveInlineSlug(); }
+                        if (e.key === "Escape") { setInlineSlugEditing(false); setInlineSlugMsg(null); }
+                      }}
+                      className="min-h-8 min-w-[160px] flex-1 rounded border border-cms-border-strong bg-white px-2 text-xs text-cms-text"
+                    />
+                    <button
+                      type="button"
+                      disabled={inlineSlugBusy}
+                      onClick={() => void saveInlineSlug()}
+                      className="rounded-md bg-cms-action px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      {inlineSlugBusy ? "Guardando…" : "Guardar enlace"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setInlineSlugEditing(false); setInlineSlugMsg(null); }}
+                      className="rounded-md border border-cms-border bg-white px-2 py-1 text-xs font-semibold text-cms-text"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-1 flex-wrap items-center gap-2">
+                    <span className="truncate font-mono text-[11px] text-cms-text">
+                      {activeRoutePath || suggestedArticlePath(title, locale)}
+                    </span>
+                    {!publishedNow && canWrite && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInlineSlugMsg(null);
+                          if (!inlineSlugValue && !activeRoutePath) {
+                            const suggested = suggestedArticlePath(title, locale);
+                            setInlineSlugValue(suggested.startsWith(pathPrefix) ? suggested.slice(pathPrefix.length) : "");
+                          }
+                          setInlineSlugEditing(true);
+                        }}
+                        className="rounded border border-cms-border bg-white px-2 py-0.5 text-[11px] font-semibold text-cms-action hover:border-cms-action"
+                      >
+                        Editar enlace
+                      </button>
+                    )}
+                    {publicUrl && (
+                      <a
+                        href={publicUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-cms-action hover:underline"
+                      >
+                        <span>Abrir</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
+              {inlineSlugMsg && <Feedback state="error" message={inlineSlugMsg} />}
+
+      </div>
+      <label className="grid gap-1 p-4 text-sm font-semibold">Prioridad para recomendaciones
+        <select className="cms-input" disabled={!canWrite} value={articleFields.priority} onChange={e=>setArticleFields({...articleFields,priority:Number(e.target.value)})}>
+          {[0,1,2,3,4,5].map(n=><option key={n} value={n}>{n===0?"0 · Normal":n===5?"5 · Máxima":n}</option>)}
+        </select>
+      </label>
       <SidebarAccordion
         id="accordion-cover"
         title="Imagen destacada"
@@ -924,14 +1158,6 @@ export function BlogArticleClassicEditorWorkspace({
             <p className="text-xs text-cms-muted">Se muestra arriba del artículo y en /recursos.</p>
           )}
           {coverImageId && canWrite && <fieldset className="grid gap-2 text-xs">
-            <label>Ubicación de la portada
-              <select className="cms-input w-full" value={imageLayout} onChange={e => setImageLayout(e.target.value)}>
-                <option value="">Usar plantilla del blog</option>
-                <option value="top">Encima del título</option><option value="bottom">Debajo del título</option>
-                <option value="left">A la izquierda</option><option value="right">A la derecha</option>
-                <option value="background">Fondo del encabezado</option>
-              </select>
-            </label>
             <p>Arrastra la foto para ajustar el encuadre o usa los controles.</p>
             <label>Horizontal · {focusX}%<input className="block w-full accent-cms-action" type="range" value={focusX} onChange={e => setImagePosition(`${e.target.value}% ${focusY}%`)} /></label>
             <label>Vertical · {focusY}%<input className="block w-full accent-cms-action" type="range" value={focusY} onChange={e => setImagePosition(`${focusX}% ${e.target.value}%`)} /></label>
@@ -1153,9 +1379,7 @@ export function BlogArticleClassicEditorWorkspace({
             <span>Artículos</span>
           </Link>
 
-          <span className="rounded bg-cms-surface-alt px-2 py-0.5 text-[11px] font-bold uppercase text-cms-action ring-1 ring-cms-border">
-            {locale}
-          </span>
+          <ContentLanguage locale={locale} onSwitch={peerId?changeLocale:undefined}/>
 
           <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${
             publishedNow
@@ -1183,7 +1407,7 @@ export function BlogArticleClassicEditorWorkspace({
             className="hidden min-h-9 items-center gap-1.5 rounded-lg border border-cms-border bg-cms-surface-alt px-2.5 text-xs font-semibold text-cms-text hover:border-cms-action lg:inline-flex"
           >
             {focusMode ? <PanelLeftOpen className="h-4 w-4 text-cms-action" /> : <PanelLeftClose className="h-4 w-4" />}
-            <span>{focusMode ? "Mostrar panel" : "Modo enfoque"}</span>
+            <span>{focusMode ? "Ajustes" : "Ocultar ajustes"}</span>
           </button>
 
           <button
@@ -1222,7 +1446,7 @@ export function BlogArticleClassicEditorWorkspace({
             <div className="inline-flex overflow-hidden rounded-lg bg-[#201915] text-white shadow-xs">
               <button
                 type="button"
-                disabled={isSaving || isPublishing}
+                disabled={!title.trim() || isSaving || isPublishing}
                 onClick={(e) => setPublishConfirm(e.currentTarget)}
                 className="inline-flex min-h-11 items-center gap-1.5 px-3 text-xs font-semibold hover:bg-[#332924] disabled:opacity-45 lg:min-h-9"
               >
@@ -1257,7 +1481,7 @@ export function BlogArticleClassicEditorWorkspace({
                 setTitle(localBackupBanner.snapshot.title);
                 setEyebrow(localBackupBanner.snapshot.eyebrow);
                 setIntro(localBackupBanner.snapshot.intro);
-                setImageLayout(localBackupBanner.snapshot.imageLayout ?? "");
+                setArticleFields(localBackupBanner.snapshot.articleFields ?? {priority:0});
                 setImagePosition(localBackupBanner.snapshot.imagePosition ?? "50% 50%");
                 setCoverImageId(localBackupBanner.snapshot.coverImageId);
                 setDocument(localBackupBanner.snapshot.document);
@@ -1302,217 +1526,15 @@ export function BlogArticleClassicEditorWorkspace({
           </aside>
         )}
 
-        <main
-          ref={mainScrollRef}
-          id="contenido-gestor"
-          tabIndex={-1}
-          // código nuevo edizon
-          className="min-w-0 flex-1 overflow-y-auto px-3 pt-5 pb-12 sm:px-6 lg:px-8"
-        >
-          <div className="mx-auto max-w-[820px] rounded-2xl border border-cms-border bg-white shadow-xs">
-            {/* Barra superior sutil dentro de la hoja de escritura: portada rápida, conteo e índice discreto oculto */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cms-border px-5 py-3 text-xs text-cms-muted sm:px-7">
-              <div className="flex flex-wrap items-center gap-3">
-                <span>{wordStats.words} palabras · ~{wordStats.minutes} min</span>
-                <span className="hidden sm:inline">· Salud SEO {healthChecks.done}/{healthChecks.total}</span>
-                {/* código nuevo edizon */}
-                {coverImageId ? (
-                  canWrite && canReadMedia ? (
-                    <button
-                      type="button"
-                      title="Cambiar imagen de portada"
-                      onClick={(e) =>
-                        setMediaModal({
-                          heading: "Cambiar imagen de portada",
-                          trigger: e.currentTarget,
-                          onPicked: (sel) => {
-                            setCoverImageId(sel.mediaId);
-                            setCoverChoice(sel);
-                          },
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-full border border-cms-border bg-cms-surface-alt px-2.5 py-0.5 font-semibold text-cms-text transition hover:border-cms-action hover:bg-[#fbf8f3]"
-                    >
-                      <ImagePlus className="h-3.5 w-3.5 text-cms-action" />
-                      <span>Con portada</span>
-                    </button>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-cms-border bg-cms-surface-alt px-2.5 py-0.5 font-semibold text-cms-muted">
-                      <ImagePlus className="h-3.5 w-3.5 text-cms-action" />
-                      <span>Con portada</span>
-                    </span>
-                  )
-                ) : (
-                  canWrite && canReadMedia && (
-                    <button
-                      type="button"
-                      onClick={(e) =>
-                        setMediaModal({
-                          heading: "Elegir imagen de portada",
-                          trigger: e.currentTarget,
-                          onPicked: (sel) => {
-                            setCoverImageId(sel.mediaId);
-                            setCoverChoice(sel);
-                          },
-                        })
-                      }
-                      className="inline-flex items-center gap-1 rounded-full border border-dashed border-cms-border-strong px-2.5 py-0.5 font-semibold text-cms-action hover:bg-cms-surface-alt"
-                    >
-                      <ImagePlus className="h-3.5 w-3.5" />
-                      <span>Añadir portada</span>
-                    </button>
-                  )
-                )}
-              </div>
-
-              {/* Índice rápido oculto por defecto y siempre utilizable */}
-              <div ref={tocContainerRef} className="relative">
-                <button
-                  type="button"
-                  aria-expanded={editorTocOpen}
-                  onClick={() => setEditorTocOpen((v) => !v)}
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-cms-border bg-cms-surface-alt px-2.5 text-xs font-semibold text-cms-text transition hover:border-cms-action"
-                  title="Ver esquema de subtítulos del artículo"
-                >
-                  <ListTree className="h-3.5 w-3.5 text-cms-action" />
-                  <span>Índice ({editorHeadings.length})</span>
-                </button>
-                {editorTocOpen && (
-                  <div
-                    role="dialog"
-                    aria-label="Índice del artículo"
-                    className="absolute right-0 top-full z-20 mt-1.5 w-72 rounded-xl border border-cms-border-strong bg-white p-2.5 shadow-xl"
-                  >
-                    <div className="mb-1.5 flex items-center justify-between border-b border-cms-border px-1.5 pb-1.5">
-                      <span className="text-[11px] font-bold uppercase tracking-wide text-cms-muted">Esquema del artículo</span>
-                      <button type="button" onClick={() => setEditorTocOpen(false)} className="text-[11px] font-semibold text-cms-action">Cerrar</button>
-                    </div>
-                    {editorHeadings.length > 0 ? (
-                      <ul className="max-h-60 space-y-0.5 overflow-y-auto">
-                        {editorHeadings.map((h) => (
-                          <li key={`${h.index}-${h.text}`}>
-                            <button
-                              type="button"
-                              onClick={() => jumpToEditorHeading(h.index)}
-                              className={`w-full truncate rounded-lg px-2 py-1.5 text-left text-xs hover:bg-cms-surface-alt ${
-                                h.level === 3 ? "pl-5 text-cms-muted" : "font-semibold text-cms-text"
-                              }`}
-                            >
-                              {h.text}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <div className="space-y-1.5 px-1.5 py-2 text-xs leading-relaxed text-cms-muted">
-                        <p className="font-semibold text-cms-text">Aún no hay subtítulos en este artículo.</p>
-                        <p>
-                          Escribe <code className="rounded bg-cms-surface-alt px-1 font-mono text-cms-action"># </code> o{" "}
-                          <code className="rounded bg-cms-surface-alt px-1 font-mono text-cms-action">## </code> seguido de un espacio, o elige{" "}
-                          <strong>Título 2</strong> en la isla flotante para generar el índice automáticamente.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-4 p-5 sm:p-7">
-              {/* Título prominente */}
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="blog-title" className="text-[11px] font-bold uppercase tracking-wider text-cms-muted">
-                    Título del artículo
-                  </label>
-                  <span className="text-[11px] text-cms-muted">{title.length}/180</span>
-                </div>
-                <input
-                  id="blog-title"
-                  type="text"
-                  required
-                  maxLength={180}
-                  disabled={!canWrite}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Escribe aquí un título claro y atractivo…"
-                  className="w-full border-0 border-b border-cms-border bg-transparent px-0 py-1.5 font-serif text-2xl font-bold text-[#201915] placeholder:text-cms-muted/60 focus:border-cms-action focus:outline-none sm:text-3xl"
-                />
-              </div>
-
-              {/* Enlace / Slug en línea debajo del título (estilo rápido WordPress) */}
-              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-cms-surface-alt px-3 py-2 text-xs">
-                <Link2 className="h-3.5 w-3.5 shrink-0 text-cms-action" />
-                <span className="font-semibold text-cms-muted">Enlace:</span>
-                {inlineSlugEditing && !publishedNow ? (
-                  <div className="flex flex-1 flex-wrap items-center gap-1.5">
-                    <span className="text-cms-muted">{pathPrefix}</span>
-                    <input
-                      type="text"
-                      aria-label="URL corta en línea"
-                      value={inlineSlugValue}
-                      maxLength={120}
-                      onChange={(e) => setInlineSlugValue(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") { e.preventDefault(); void saveInlineSlug(); }
-                        if (e.key === "Escape") { setInlineSlugEditing(false); setInlineSlugMsg(null); }
-                      }}
-                      className="min-h-8 min-w-[160px] flex-1 rounded border border-cms-border-strong bg-white px-2 text-xs text-cms-text"
-                    />
-                    <button
-                      type="button"
-                      disabled={inlineSlugBusy}
-                      onClick={() => void saveInlineSlug()}
-                      className="rounded-md bg-cms-action px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
-                    >
-                      {inlineSlugBusy ? "Guardando…" : "Guardar enlace"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setInlineSlugEditing(false); setInlineSlugMsg(null); }}
-                      className="rounded-md border border-cms-border bg-white px-2 py-1 text-xs font-semibold text-cms-text"
-                    >
-                      Cancelar
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex flex-1 flex-wrap items-center gap-2">
-                    <span className="truncate font-mono text-[11px] text-cms-text">
-                      {activeRoutePath || suggestedArticlePath(title, locale)}
-                    </span>
-                    {!publishedNow && canWrite && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setInlineSlugMsg(null);
-                          if (!inlineSlugValue && !activeRoutePath) {
-                            const suggested = suggestedArticlePath(title, locale);
-                            setInlineSlugValue(suggested.startsWith(pathPrefix) ? suggested.slice(pathPrefix.length) : "");
-                          }
-                          setInlineSlugEditing(true);
-                        }}
-                        className="rounded border border-cms-border bg-white px-2 py-0.5 text-[11px] font-semibold text-cms-action hover:border-cms-action"
-                      >
-                        Editar enlace
-                      </button>
-                    )}
-                    {publicUrl && (
-                      <a
-                        href={publicUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-semibold text-cms-action hover:underline"
-                      >
-                        <span>Abrir</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
-                  </div>
-                )}
-              </div>
-              {inlineSlugMsg && <Feedback state="error" message={inlineSlugMsg} />}
-
-              {/* Editor enriquecido principal */}
+        <main ref={mainScrollRef} id="contenido-gestor" className="min-w-0 flex-1 overflow-auto bg-[#f4eee5]">
+          <div className="relative">
+            {renderer && !canvasError && <iframe ref={canvas} name={"article-"+id} title="Plantilla del artículo"
+              sandbox="allow-scripts allow-same-origin" referrerPolicy="strict-origin"
+              className="block w-full border-0" style={{height:layout?.height??800}}/>}
+            {canvasError && <p role="alert">{canvasError}</p>}
+            {(!renderer||canvasError) && <input className="cms-input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Título del artículo"/>}
+            <div ref={bodyRef} className="inline-article-body" inert={!canWrite}
+              style={renderer&&!canvasError?{position:"absolute",left:layout?.left,top:layout?.top,width:layout?.width,visibility:layout?"visible":"hidden"}:undefined}>
               <ArticleRichText
                 variant="blog"
                 document={document}
@@ -1573,7 +1595,7 @@ export function BlogArticleClassicEditorWorkspace({
               <h3 className="text-base font-bold text-cms-text">{mediaModal.heading}</h3>
               <button
                 type="button"
-                aria-label="Cerrar selector de imagen"
+                autoFocus aria-label="Cerrar selector de imagen"
                 onClick={() => {
                   const trigger = mediaModal.trigger;
                   setMediaModal(null);

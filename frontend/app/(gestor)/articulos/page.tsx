@@ -1,3 +1,4 @@
+import { contentLocale } from "../../../lib/content-locale";
 // código nuevo edizon
 import Link from "next/link";
 import { Search, Trash2 } from "lucide-react";
@@ -42,7 +43,7 @@ type ArticlePage = {
 export default async function Articles({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { locale: language, pagina, archivado, crear, q, state, author, category } = await searchParams;
   const requested = typeof pagina === "string" && /^[1-9]\d{0,7}$/.test(pagina) ? pagina : "1";
-  const locale = language==="en"?"en":"es";
+  const locale = await contentLocale(language);
   const filters = new URLSearchParams({locale});
   if (typeof q === "string" && q.trim()) filters.set("q", q.trim().slice(0, 120));
   if (typeof state === "string" && Object.hasOwn(states, state)) filters.set("state", state);
@@ -71,6 +72,7 @@ export default async function Articles({ searchParams }: { searchParams: Promise
             Crea, redacta, asigna portada, programa o publica artículos que aparecen en /recursos.
           </p>
         </div>
+      {user.permissions.includes("content.write") && <CatalogForm locale={locale} key={locale} article autoFocusTitle={crear === "1"} />}
         {user.permissions.includes("settings.manage") && <Link href={"/partes-globales?tab=blog&idioma="+locale} className="cms-btn-secondary">Editar plantilla del blog</Link>}
         <Link href="/papelera" className="cms-btn-secondary">
           <Trash2 className="h-4 w-4" />
@@ -80,7 +82,7 @@ export default async function Articles({ searchParams }: { searchParams: Promise
 
       {archivado === "1" && <Feedback state="saved" message="Artículo archivado." />}
       {/* código nuevo edizon */}
-      {user.permissions.includes("content.write") && <CatalogForm locale={locale} key={locale} article autoFocusTitle={crear === "1"} />}
+
 
       <section aria-labelledby="entries" className="space-y-4">
         <div className="flex items-center justify-between">

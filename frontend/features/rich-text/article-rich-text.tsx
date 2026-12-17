@@ -396,9 +396,9 @@ function LibraryImageNodeView({ node, updateAttributes, deleteNode, selected, ed
               : "hover:ring-2 hover:ring-[#c99354]/60"
         }`}
       >
-        <div className={selected || controlsOpen ? "fixed inset-x-0 bottom-4 z-50 flex justify-center pointer-events-none" : "sticky top-24 z-30 h-0"}>
-          <div className={`pointer-events-auto flex max-w-[calc(100vw-2rem)] flex-col items-center ${selected||controlsOpen?"":"absolute right-0 top-1"}`} style={{width:controlsOpen ? "26rem" : "max-content"}} onMouseDown={event=>event.stopPropagation()}>
-        <div className="flex items-center gap-1 rounded-full border border-white/15 bg-[#201915]/95 p-1 text-[11px] text-[#fbf8f3] shadow-lg">
+        <div className="absolute inset-0 z-30 pointer-events-none overflow-clip" style={{containerType:"size"}}>
+          <div className="sticky top-16 mx-auto flex max-w-full flex-col items-center pointer-events-auto overflow-auto" style={{maxHeight:"100cqh",width:controlsOpen ? "26rem" : "max-content"}} onMouseDown={event=>event.stopPropagation()}>
+        <div className="flex max-w-full shrink-0 flex-wrap justify-center items-center gap-1 rounded-full border border-white/15 bg-[#201915]/95 p-1 text-[11px] text-[#fbf8f3] shadow-lg">
           <button type="button" title="Subir imagen" aria-label="Subir imagen" className="px-2 text-base" onClick={() => moveBlock("up")}>↑</button>
           <button type="button" title="Bajar imagen" aria-label="Bajar imagen" className="px-2 text-base" onClick={() => moveBlock("down")}>↓</button>
           <button
@@ -915,7 +915,7 @@ export function ArticleRichText({ document, plain, onChange, pickImage, variant 
   const [colorOpen, setColorOpen] = useState(false);
   const [videoPrompt, setVideoPrompt] = useState<{ url: string; title: string }>();
   // código nuevo edizon
-  const [toolbarOpen, setToolbarOpen] = useState(true);
+  const [toolbarOpen, setToolbarOpen] = useState(false);
   const [markdownHelpOpen, setMarkdownHelpOpen] = useState(false);
   const editorRef = useRef<Editor | null>(null);
   const pickImageRef = useRef<PickImageFn | undefined>(pickImage);

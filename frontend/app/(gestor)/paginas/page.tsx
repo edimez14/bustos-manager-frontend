@@ -1,3 +1,4 @@
+import { contentLocale } from "../../../lib/content-locale";
 // código nuevo edizon
 import Link from "next/link";
 import { LayoutPanelTop, Mail, Megaphone, PanelBottom, Trash2 } from "lucide-react";
@@ -74,7 +75,7 @@ export default async function Catalog({
   const { user } = await getAdminSession();
   const search = await searchParams;
   const kind = typeof search.kind === "string" && Object.hasOwn(catalogLabels, search.kind) ? search.kind : "";
-  const locale = search.locale === "en" ? "en" : "es";
+  const locale = await contentLocale(search.locale);
   const status = search.status === "published" || search.status === "draft" ? search.status : "";
   const q = typeof search.q === "string" ? search.q.trim().slice(0, 100) : "";
   const sort = search.sort === "title" || search.sort === "path" ? search.sort : "recent";

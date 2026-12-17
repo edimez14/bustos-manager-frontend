@@ -5,6 +5,7 @@ Por qué este enfoque: permite al usuario volver atrás o cancelar cambios en cu
 Qué hace paso a paso: carga los ajustes globales, muestra barra superior con Volver/Deshacer/Cancelar/Vista previa/Guardar/Publicar, barra contextual Canva del Header, panel izquierdo por piezas y lienzo central aislado por componente.
 */
 "use client";
+import { ContentLanguage } from "../editor/content-language";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -139,6 +140,8 @@ export function GlobalPartsStudioWorkspace({
   const redoRef = useRef<GlobalSnapshot[]>([]);
   const lastMergeAtRef = useRef(0);
 
+  useEffect(()=>{if(new URLSearchParams(window.location.search).get("vista")==="1")setEditMode(false)},[]);
+  const [panel,setPanel]=useState(true);
   const [editMode, setEditMode] = useState(true);
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
   const [previewMode, setPreviewMode] = useState<"draft" | "published">("draft");
@@ -398,6 +401,11 @@ export function GlobalPartsStudioWorkspace({
       const msg = event.data as Record<string, unknown> | null;
       if (!msg || typeof msg !== "object") return;
 
+      if(msg.type==="cms:language" && !editMode){
+        const next=locale==="es"?"en":"es";
+      void changeLocale();
+        return;
+      }
       if (msg.type === "cms:global-preview-ready") {
         setPreviewError(false);
         if (Array.isArray(msg.columns)) setDefaultColumns(msg.columns);
@@ -503,7 +511,13 @@ export function GlobalPartsStudioWorkspace({
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [siteOrigin, previewMode, editMode, viewport, tab, pushHistory, defaultColumns, defaultMenu, headerConfig, updateHeader, handleUndo, handleRedo]);
+  }, [dirty,locale,siteOrigin, previewMode, editMode, viewport, tab, pushHistory, defaultColumns, defaultMenu, headerConfig, updateHeader, handleUndo, handleRedo]);
+
+  async function changeLocale(){
+    if(dirty && !(await saveDraft())) return;
+    await new Promise(resolve=>setTimeout(resolve,50));
+    window.location.assign("/partes-globales?tab="+tab+"&idioma="+(locale==="en"?"es":"en")+(editMode?"":"&vista=1"));
+  }
 
   async function saveDraft(): Promise<number | null> {
     setState("saving");
@@ -596,6 +610,7 @@ export function GlobalPartsStudioWorkspace({
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Volver</span>
           </button>
+          {editMode && <button className="cms-btn-secondary text-xs" aria-expanded={panel} onClick={()=>setPanel(v=>!v)}>{panel?"Ocultar panel":"Mostrar panel"}</button>}
 
           <div className="flex items-center gap-0.5 rounded-lg border border-cms-border bg-cms-surface-alt p-0.5">
             <button
@@ -632,30 +647,7 @@ export function GlobalPartsStudioWorkspace({
           </button>
 
           <span className="hidden text-xs font-bold text-cms-text sm:inline">Partes globales</span>
-          <nav aria-label="Idioma" className="flex gap-0.5 rounded-lg bg-cms-surface-alt p-0.5 ring-1 ring-cms-border">
-            <Link
-              onClick={event => {
-                if (dirty && !window.confirm("¿Salir del borrador y descartar los cambios sin guardar?")) event.preventDefault();
-              }}
-              href={`/partes-globales?tab=${tab}`}
-              className={`inline-flex h-7 items-center rounded px-2 text-[11px] font-bold ${
-                locale === "es" ? "bg-cms-action text-white" : "text-cms-muted hover:text-cms-text"
-              }`}
-            >
-              ES
-            </Link>
-            <Link
-              onClick={event => {
-                if (dirty && !window.confirm("¿Salir del borrador y descartar los cambios sin guardar?")) event.preventDefault();
-              }}
-              href={`/partes-globales?tab=${tab}&idioma=en`}
-              className={`inline-flex h-7 items-center rounded px-2 text-[11px] font-bold ${
-                locale === "en" ? "bg-cms-action text-white" : "text-cms-muted hover:text-cms-text"
-              }`}
-            >
-              EN
-            </Link>
-          </nav>
+          <ContentLanguage locale={locale} onSwitch={changeLocale}/>
 
           <span className={`text-[11px] font-semibold ${dirty ? "text-amber-700" : "text-emerald-700"}`}>
             {state === "saving" ? "Guardando…" : dirty ? "Sin guardar" : "Guardado"}
@@ -774,7 +766,7 @@ export function GlobalPartsStudioWorkspace({
 
       {/* CUERPO PRINCIPAL: PANEL IZQUIERDO DE PIEZAS (oculto en Vista previa) + LIENZO PROTAGONISTA */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-        {editMode && (
+        {editMode && panel && (
           <aside className="global-controls flex h-[42%] w-full shrink-0 flex-col overflow-hidden border-r border-cms-border bg-cms-surface lg:h-auto lg:w-[320px]">
             <div className="grid grid-cols-5 gap-1 border-b border-cms-border bg-cms-surface-alt p-1.5" role="tablist">
               {TABS.map(({ key, shortLabel, Icon }) => {
