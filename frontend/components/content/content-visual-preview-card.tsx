@@ -1,9 +1,3 @@
-/*
-Por qué te di este código: muestra una vista previa visual (miniatura en vivo de la página publicada, imagen portada o resumen editorial) en cada tarjeta de Páginas y Artículos sin necesidad de abrir el editor.
-Qué lógica usé: evalúa si el contenido está publicado con ruta y origen activo para incrustar un iframe escalado de la web real, si tiene imagen subida muestra la foto y si es borrador muestra una tarjeta con su título y extracto real.
-Por qué este enfoque: permite reconocer visualmente cada página o artículo de un vistazo en la lista, manteniendo carga diferida y sin sobrecargar el navegador.
-Qué hace paso a paso: recibe los metadatos de vista previa del backend, renderiza el marco superior de previsualización en 16:10 y debajo coloca el estado, idioma, fecha, título, extracto y los botones de Editar y Eliminar.
-*/
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Globe, Pencil } from "lucide-react";
@@ -13,6 +7,7 @@ import { LazyPreviewFrame } from "./lazy-preview-frame";
 type ContentVisualPreviewCardProps = {
   title: string;
   snippet?: string;
+  draftId: string;
   previewPath?: string;
   previewImageId?: string;
   published: boolean;
@@ -36,6 +31,7 @@ type ContentVisualPreviewCardProps = {
 export function ContentVisualPreviewCard({
   title,
   snippet,
+  draftId,
   previewPath,
   previewImageId,
   published,
@@ -51,7 +47,7 @@ export function ContentVisualPreviewCard({
   editLabel,
   deleteSlot,
 }: ContentVisualPreviewCardProps) {
-  const showLiveFrame = Boolean(published && previewPath && siteOrigin);
+
   const displayTitle = title || "Borrador sin título";
 
   return (
@@ -61,9 +57,14 @@ export function ContentVisualPreviewCard({
         aria-label={`${editLabel}: ${displayTitle}`}
         className="group relative block aspect-[16/10] w-full overflow-hidden border-b border-cms-border bg-cms-surface-alt"
       >
-        {showLiveFrame ? (
-          // código nuevo edizon
-          <LazyPreviewFrame src={`${siteOrigin}${previewPath}`} title={`Vista previa de ${displayTitle}`} />
+        {siteOrigin && (!published || previewPath) ? (
+          <LazyPreviewFrame
+            key={dateIso}
+            origin={siteOrigin}
+            draftId={published ? undefined : draftId}
+            path={previewPath}
+            title={`Vista previa de ${displayTitle}`}
+          />
         ) : previewImageId ? (
           <img
             src={`/api/admin/media/${encodeURIComponent(previewImageId)}/file`}
@@ -72,7 +73,7 @@ export function ContentVisualPreviewCard({
             className="h-full w-full bg-white object-contain p-2 transition duration-200 group-hover:scale-[1.02]"
           />
         ) : (
-          <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-white via-[#faf6ef] to-[#f1e7da] p-4">
+          <div className="flex h-full w-full flex-col justify-between pb-9 bg-gradient-to-br from-white via-[#faf6ef] to-[#f1e7da] p-4">
             <div className="h-1.5 w-14 rounded-full bg-cms-action" aria-hidden="true" />
             <div className="space-y-1.5">
               <p className="line-clamp-2 font-serif text-base font-bold leading-snug text-cms-text">

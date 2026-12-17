@@ -23,6 +23,12 @@
 }
 
 @layer base {
+  @media (min-width: 96rem) {
+    html:has(#contenido-gestor) {
+      font-size: clamp(100%, 1vw, 120%);
+    }
+  }
+
   body {
     background: var(--color-cms-background);
     color: var(--color-cms-text);

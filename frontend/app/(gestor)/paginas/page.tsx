@@ -112,7 +112,7 @@ export default async function Catalog({
   }
 
   return (
-    <main className="mx-auto grid max-w-6xl min-w-0 gap-6 px-5 py-8 lg:px-8">
+    <main className="w-full grid min-w-0 grid-cols-1 gap-6 px-5 py-8 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-cms-text">Páginas y partes globales</h1>
@@ -120,7 +120,7 @@ export default async function Catalog({
             Edita partes comunes de todo el sitio o entra en cualquier página para editar cada sección por separado.
           </p>
         </div>
-        <Link href="/papelera" className="cms-btn-secondary">
+        <Link href="/papelera" className="cms-btn-secondary ml-auto">
           <Trash2 className="h-4 w-4" />
           <span>Papelera</span>
         </Link>
@@ -197,6 +197,7 @@ export default async function Catalog({
                 key={item.contentId}
                 title={item.title}
                 snippet={item.previewSnippet}
+                draftId={item.contentId}
                 previewPath={item.previewPath}
                 previewImageId={item.previewImageId}
                 published={!!item.content.publishedRevisionId}

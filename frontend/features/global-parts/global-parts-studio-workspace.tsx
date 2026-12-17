@@ -981,7 +981,7 @@ export function GlobalPartsStudioWorkspace({
         {/* LIENZO CENTRAL */}
         <main className="relative flex min-w-0 flex-1 flex-col items-center overflow-auto bg-[#e9e1d5] p-3 sm:p-5">
           {!editMode && (
-            <div className="mb-3 flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 rounded-xl border border-cms-border bg-cms-surface px-4 py-2 text-xs shadow-xs">
+            <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-cms-border bg-cms-surface px-4 py-2 text-xs shadow-xs">
               <span className="font-semibold text-cms-text">
                 Prueba los enlaces y menús. El formulario del borrador tiene el envío desactivado.
               </span>

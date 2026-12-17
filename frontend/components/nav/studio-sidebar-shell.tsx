@@ -273,7 +273,7 @@ export function StudioSidebarShell({
                       href={localized(item.href)}
                       aria-current={active ? "page" : undefined}
                       title={collapsed ? item.label : undefined}
-                      className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition ${
+                      className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] 2xl:text-sm font-medium transition ${
                         active
                           ? "bg-cms-action text-white shadow-xs"
                           : "text-[#cfc8c2] hover:bg-white/6 hover:text-white"
@@ -318,7 +318,7 @@ export function StudioSidebarShell({
                           href={localized(item.href)}
                           aria-current={active ? "page" : undefined}
                           title={collapsed ? item.label : undefined}
-                          className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition ${
+                          className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] 2xl:text-sm font-medium transition ${
                             active
                               ? "bg-cms-action text-white shadow-xs"
                               : "text-[#d4cdc7] hover:bg-white/6 hover:text-white"

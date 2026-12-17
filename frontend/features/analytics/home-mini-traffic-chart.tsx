@@ -18,7 +18,7 @@ export function HomeMiniTrafficChart({
 
   return (
     <div
-      className="h-44 w-full"
+      className="relative h-44 w-full xl:min-h-44 xl:flex-1 xl:[&>.recharts-responsive-container]:absolute xl:[&>.recharts-responsive-container]:inset-0"
       role="img"
       aria-label={`Gráfico semanal de tráfico: ${totalViews.toLocaleString("es-CO")} visitas registradas en los últimos 7 días.`}
     >
@@ -30,7 +30,7 @@ export function HomeMiniTrafficChart({
               <stop offset="95%" stopColor="#690e13" stopOpacity={0.02} />
             </linearGradient>
           </defs>
-          <XAxis dataKey="label" tick={{ fontSize: 12, fill: "#57504b" }} tickLine={false} axisLine={false} />
+          <XAxis dataKey="label" tick={{ fontSize: "0.75rem", fill: "#57504b" }} tickLine={false} axisLine={false} />
           <Tooltip contentStyle={{ borderRadius: "10px", border: "1px solid #e2dcd3", fontSize: "12px" }} />
           <Area
             type="monotone"
