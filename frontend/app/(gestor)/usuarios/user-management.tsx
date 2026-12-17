@@ -64,7 +64,7 @@ export function UserManagement({ users }: { users: StaffUser[] }) {
   }
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-5 py-8 lg:px-8">
+    <main className="w-full space-y-6 px-5 py-8 lg:px-8">
       <div>
         <h1 className="text-2xl font-bold text-cms-text">Usuarios y permisos</h1>
         <p className="mt-1 text-sm text-cms-muted">Invita colaboradores y administra los roles del estudio.</p>

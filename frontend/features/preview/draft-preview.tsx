@@ -6,8 +6,9 @@ import { EditorialDocument, type PreviewDocument } from "./editorial-document";
 
 type Grant = { token: string; revisionId: string; expiresAt: string };
 
-export function DraftPreview({ draftId, revisions = [], renderer }: { draftId: string; renderer?: string; revisions?: { id: string; sequence: number; published: boolean }[] }) {
-  const [revision, setRevision] = useState("");
+export function DraftPreview({ draftId, revisions = [], renderer, revisionId }: { draftId: string; renderer?: string; revisionId?: string; revisions?: { id: string; sequence: number; published: boolean }[] }) {
+  const [choice, setRevision] = useState("");
+  const revision = revisionId ?? choice;
   const [state, setState] = useState<"loading" | "error">();
   const [message, setMessage] = useState<string>();
   const [document, setDocument] = useState<PreviewDocument>();
@@ -30,12 +31,23 @@ export function DraftPreview({ draftId, revisions = [], renderer }: { draftId: s
   useEffect(() => () => dispose(), []);
 
   useEffect(() => {
+    if (!revisionId) return;
+    const timer = window.setTimeout(() => {
+      if (window.location.hash === "#version") {
+        window.document.getElementById("version")?.scrollIntoView({ block: "start" });
+      }
+      void open();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [revisionId, renderer, draftId]);
+
+  useEffect(() => {
     if (!renderer || !frameGrant || !frame.current) return;
     const form = window.document.createElement("form");
     form.method = "POST";
     form.action = renderer + "/preview/session";
     form.target = frame.current.name;
-    for (const [name, value] of Object.entries({ token: frameGrant.token, snapshot: frameGrant.revisionId })) {
+    for (const [name, value] of Object.entries({ token: frameGrant.token, snapshot: frameGrant.revisionId, mode: "readonly" })) {
       const input = window.document.createElement("input");
       input.type = "hidden";
       input.name = name;
@@ -125,7 +137,7 @@ export function DraftPreview({ draftId, revisions = [], renderer }: { draftId: s
   return (
     <section aria-labelledby="preview-heading" className="mt-8 grid min-w-0 gap-3">
       <h2 id="preview-heading" className="text-xl font-semibold">Vista previa privada</h2>
-      <p className="text-sm">Muestra una copia del último guardado. Vence en cinco minutos.</p>
+      {!revisionId && <p className="text-sm">Muestra una copia del último guardado. Vence en cinco minutos.</p>}
       {revisions.length > 0 && <label className="grid max-w-sm gap-1">
         Contenido que se previsualizará
         <select className="min-h-touch rounded-lg border px-3" value={revision} disabled={state === "loading"}

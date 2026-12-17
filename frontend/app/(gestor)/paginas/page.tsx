@@ -1,7 +1,8 @@
 import { contentLocale } from "../../../lib/content-locale";
 // código nuevo edizon
 import Link from "next/link";
-import { LayoutPanelTop, Mail, Megaphone, PanelBottom, Trash2 } from "lucide-react";
+import { GLOBAL_PART_CARDS } from "./global-parts";
+import { Trash2 } from "lucide-react";
 import { Feedback } from "../../../components/feedback/feedback";
 import { ContentVisualPreviewCard } from "../../../components/content/content-visual-preview-card";
 import { previewRenderer } from "../../../features/preview/renderer-origin";
@@ -29,33 +30,7 @@ type CatalogPage = {
   pageSize: number;
 };
 
-const GLOBAL_PART_CARDS = [
-  {href:"/partes-globales?tab=blog",title:"Plantilla del blog",desc:"Diseño de artículos, contacto y secciones relacionadas.",Icon:LayoutPanelTop},
-  {
-    href: "/partes-globales?tab=header",
-    title: "Encabezado (Header)",
-    desc: "Barra superior, logo, menú, desplegables y vista móvil.",
-    Icon: LayoutPanelTop,
-  },
-  {
-    href: "/partes-globales?tab=footer",
-    title: "Pie de página (Footer)",
-    desc: "Columnas, enlaces, redes, sedes y textos legales.",
-    Icon: PanelBottom,
-  },
-  {
-    href: "/partes-globales?tab=anuncios",
-    title: "Anuncios del sitio",
-    desc: "Banners o avisos con imagen y enlace en las páginas que elijas.",
-    Icon: Megaphone,
-  },
-  {
-    href: "/partes-globales?tab=formulario",
-    title: "Formulario de contacto",
-    desc: "Campos, textos, WhatsApp, correo destino y envíos.",
-    Icon: Mail,
-  },
-];
+const filters = { ...catalogLabels, ARTICLE: draftKinds.ARTICLE };
 
 export default async function Catalog({
   searchParams,
@@ -74,21 +49,22 @@ export default async function Catalog({
 }) {
   const { user } = await getAdminSession();
   const search = await searchParams;
-  const kind = typeof search.kind === "string" && Object.hasOwn(catalogLabels, search.kind) ? search.kind : "";
+  const kind = typeof search.kind === "string" && Object.hasOwn(filters, search.kind) ? search.kind : "";
   const locale = await contentLocale(search.locale);
+  const catalogLocale = search.locale === "all" ? "all" : locale;
   const status = search.status === "published" || search.status === "draft" ? search.status : "";
   const q = typeof search.q === "string" ? search.q.trim().slice(0, 100) : "";
-  const sort = search.sort === "title" || search.sort === "path" ? search.sort : "recent";
+  const sort = search.sort === "title" || search.sort === "recent" ? search.sort : "path";
   const page = typeof search.page === "string" && /^[1-9]\d{0,7}$/.test(search.page) ? search.page : "1";
 
   const params = new URLSearchParams({ page });
   if (kind) params.set("kind", kind);
-  if (locale) params.set("locale", locale);
+  if (catalogLocale !== "all") params.set("locale", catalogLocale);
   if (status) params.set("status", status);
   if (q) params.set("q", q);
-  if (sort !== "recent") params.set("sort", sort);
+  params.set("sort", sort);
 
-  const response = await adminGet(`/api/admin/catalog?${params}`, "content.read");
+  const response = await adminGet(`/api/admin/catalog?includeArticles=1&pageSize=100&${params}`, "content.read");
   if (!response.ok) throw new Error("No se pudieron consultar los borradores");
   const result = await response.json() as CatalogPage;
   const pages = Math.ceil(result.total / result.pageSize);
@@ -97,10 +73,10 @@ export default async function Catalog({
   function filterHref(nextKind: string) {
     const next = new URLSearchParams();
     if (nextKind) next.set("kind", nextKind);
-    if (locale) next.set("locale", locale);
+    next.set("locale", catalogLocale);
     if (status) next.set("status", status);
     if (q) next.set("q", q);
-    if (sort !== "recent") next.set("sort", sort);
+    if (sort !== "path") next.set("sort", sort);
     const qs = next.toString();
     return qs ? `/paginas?${qs}` : "/paginas";
   }
@@ -112,7 +88,7 @@ export default async function Catalog({
   }
 
   return (
-    <main className="mx-auto grid max-w-6xl min-w-0 gap-6 px-5 py-8 lg:px-8">
+    <main className="w-full grid min-w-0 grid-cols-1 gap-6 px-5 py-8 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-cms-text">Páginas y partes globales</h1>
@@ -120,7 +96,7 @@ export default async function Catalog({
             Edita partes comunes de todo el sitio o entra en cualquier página para editar cada sección por separado.
           </p>
         </div>
-        <Link href="/papelera" className="cms-btn-secondary">
+        <Link href="/papelera" className="cms-btn-secondary ml-auto">
           <Trash2 className="h-4 w-4" />
           <span>Papelera</span>
         </Link>
@@ -163,7 +139,7 @@ export default async function Catalog({
       <section aria-labelledby="catalog-drafts" className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="catalog-drafts" className="text-lg font-bold text-cms-text">
-            Páginas del sitio ({result.total})
+            Páginas y artículos ({result.total})
           </h2>
           <div className="flex flex-wrap gap-1.5" role="navigation" aria-label="Filtrar por tipo">
             <Link
@@ -174,7 +150,7 @@ export default async function Catalog({
             >
               Todos
             </Link>
-            {Object.entries(catalogLabels).map(([value, label]) => (
+            {Object.entries(filters).map(([value, label]) => (
               <Link
                 key={value}
                 href={filterHref(value)}
@@ -188,7 +164,7 @@ export default async function Catalog({
           </div>
         </div>
 
-        <PaginasFilterToolbar kind={kind} locale={locale} status={status} q={q} sort={sort} />
+        <PaginasFilterToolbar kind={kind} locale={catalogLocale} status={status} q={q} sort={sort} />
 
         {result.items.length ? (
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -197,6 +173,7 @@ export default async function Catalog({
                 key={item.contentId}
                 title={item.title}
                 snippet={item.previewSnippet}
+                draftId={item.contentId}
                 previewPath={item.previewPath}
                 previewImageId={item.previewImageId}
                 published={!!item.content.publishedRevisionId}
@@ -207,7 +184,7 @@ export default async function Catalog({
                 dateIso={item.updatedAt}
                 dateLabel={draftDate.format(new Date(item.updatedAt))}
                 editHref={`/borradores/${item.contentId}`}
-                editLabel="Editar secciones"
+                editLabel={item.content.kind === "ARTICLE" ? "Editar artículo" : "Editar secciones"}
                 deleteSlot={
                   user.permissions.includes("content.write") && user.permissions.includes("content.publish") ? (
                     <DeleteContentRowButton

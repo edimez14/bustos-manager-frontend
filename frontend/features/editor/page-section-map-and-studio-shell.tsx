@@ -1054,7 +1054,7 @@ export function PageSectionMapAndStudioShell({
       {/* MODO 1: MAPA DE SECCIONES (SIN SOBRECARGA) */}
       {studioMode === "map" ? (
         <main className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
-          <div className="mx-auto grid max-w-4xl gap-5">
+          <div className="grid w-full grid-cols-1 gap-5">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cms-border bg-cms-surface p-5 shadow-xs">
               <div>
                 <h2 className="text-lg font-bold text-cms-text">Secciones de esta página ({visibleCatalogBlocks.length})</h2>

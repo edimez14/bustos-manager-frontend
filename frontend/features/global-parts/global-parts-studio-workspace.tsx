@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ArrowRight,
   ChevronDown,
   ExternalLink,
   Eye,
@@ -142,6 +143,27 @@ export function GlobalPartsStudioWorkspace({
 
   useEffect(()=>{if(new URLSearchParams(window.location.search).get("vista")==="1")setEditMode(false)},[]);
   const [panel,setPanel]=useState(true);
+  const [panelWidth, setPanelWidth] = useState(320);
+  const widePanel = panelWidth > 320;
+  const dragOffset = useRef(0);
+
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem("cms-global-panel-width"));
+      if (Number.isFinite(saved) && saved >= 320) {
+        setPanelWidth(saved);
+      }
+    } catch { /* El navegador puede restringir el almacenamiento. */ }
+  }, []);
+
+  function resizePanel(width: number, persist = true) {
+    const next = Math.max(320, Math.min(Math.round(width), Math.floor(window.innerWidth * 0.65)));
+    setPanelWidth(next);
+    if (!persist) return;
+    try {
+      localStorage.setItem("cms-global-panel-width", String(next));
+    } catch { /* Se conserva el ancho durante esta sesión. */ }
+  }
   const [editMode, setEditMode] = useState(true);
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
   const [previewMode, setPreviewMode] = useState<"draft" | "published">("draft");
@@ -716,7 +738,7 @@ export function GlobalPartsStudioWorkspace({
             type="button"
             disabled={!dirty || state === "saving"}
             onClick={() => void saveDraft()}
-            className="cms-btn-secondary min-h-9 px-3 text-xs disabled:opacity-45"
+            className="cms-btn-primary min-h-9 px-3 text-xs disabled:opacity-50"
           >
             <Save className="h-3.5 w-3.5" />
             <span>Guardar borrador</span>
@@ -767,7 +789,51 @@ export function GlobalPartsStudioWorkspace({
       {/* CUERPO PRINCIPAL: PANEL IZQUIERDO DE PIEZAS (oculto en Vista previa) + LIENZO PROTAGONISTA */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
         {editMode && panel && (
-          <aside className="global-controls flex h-[42%] w-full shrink-0 flex-col overflow-hidden border-r border-cms-border bg-cms-surface lg:h-auto lg:w-[320px]">
+          <aside
+            style={{ "--panel-width": `${panelWidth}px` } as React.CSSProperties}
+            className="global-controls relative flex h-[42%] w-full shrink-0 flex-col overflow-hidden border-r border-cms-border bg-cms-surface lg:h-auto lg:w-[min(65vw,var(--panel-width))] lg:pr-2"
+          >
+            <div
+              role="separator"
+              tabIndex={0}
+              aria-label="Ajustar ancho del panel"
+              aria-orientation="vertical"
+              aria-valuemin={320}
+              aria-valuenow={panelWidth}
+              title="Arrastra para ajustar el ancho o usa las flechas del teclado"
+              className="absolute inset-y-0 right-0 z-10 hidden w-2 touch-none cursor-col-resize select-none items-center justify-center bg-cms-surface-alt hover:bg-cms-border focus-visible:bg-cms-border lg:flex"
+              onPointerDown={event => {
+                if (event.button !== 0) return;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                dragOffset.current = event.clientX - event.currentTarget.parentElement!.offsetWidth;
+              }}
+              onPointerMove={event => {
+                if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                  resizePanel(event.clientX - dragOffset.current, false);
+                }
+              }}
+              onPointerUp={event => {
+                if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                  resizePanel(event.clientX - dragOffset.current);
+                }
+              }}
+              onKeyDown={event => {
+                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                event.preventDefault();
+                resizePanel(event.currentTarget.parentElement!.offsetWidth + (event.key === "ArrowRight" ? 20 : -20));
+              }}
+            >
+              <span className="h-14 w-1 rounded-full bg-cms-action" />
+            </div>
+            <button
+              type="button"
+              aria-pressed={widePanel}
+              onClick={() => resizePanel(widePanel ? 320 : Math.min(740, window.innerWidth * 0.55))}
+              className="hidden min-h-10 shrink-0 items-center justify-end gap-2 border-b border-cms-border px-4 text-xs font-semibold text-cms-action hover:bg-cms-surface-alt lg:flex"
+            >
+              {widePanel ? "Reducir panel" : "Ampliar panel"}
+              {widePanel ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
+            </button>
             <div className="grid grid-cols-5 gap-1 border-b border-cms-border bg-cms-surface-alt p-1.5" role="tablist">
               {TABS.map(({ key, shortLabel, Icon }) => {
                 const active = tab === key;
@@ -981,7 +1047,7 @@ export function GlobalPartsStudioWorkspace({
         {/* LIENZO CENTRAL */}
         <main className="relative flex min-w-0 flex-1 flex-col items-center overflow-auto bg-[#e9e1d5] p-3 sm:p-5">
           {!editMode && (
-            <div className="mb-3 flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 rounded-xl border border-cms-border bg-cms-surface px-4 py-2 text-xs shadow-xs">
+            <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-cms-border bg-cms-surface px-4 py-2 text-xs shadow-xs">
               <span className="font-semibold text-cms-text">
                 Prueba los enlaces y menús. El formulario del borrador tiene el envío desactivado.
               </span>

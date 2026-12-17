@@ -18,16 +18,6 @@ const destinations: (StudioDestination & { permission?: string })[] = [
     ],
   },
   {
-    href: "/multimedia",
-    label: "Imágenes",
-    group: "primary",
-    permission: "media.read",
-    subItems: [
-      { href: "/multimedia", label: "Biblioteca" },
-      { href: "/multimedia/papelera", label: "Papelera" },
-    ],
-  },
-  {
     href: "/paginas",
     label: "Páginas",
     group: "primary",
@@ -48,6 +38,16 @@ const destinations: (StudioDestination & { permission?: string })[] = [
       { href: "/partes-globales?tab=footer", label: "Pie de página (Footer)" },
       { href: "/partes-globales?tab=anuncios", label: "Anuncios" },
       { href: "/partes-globales?tab=formulario", label: "Formulario de contacto" },
+    ],
+  },
+  {
+    href: "/multimedia",
+    label: "Imágenes",
+    group: "primary",
+    permission: "media.read",
+    subItems: [
+      { href: "/multimedia", label: "Biblioteca" },
+      { href: "/multimedia/papelera", label: "Papelera" },
     ],
   },
   { href: "/contactos", label: "Contactos", group: "primary", permission: "contacts.read" },

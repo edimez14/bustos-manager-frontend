@@ -64,7 +64,7 @@ export default async function Articles({ searchParams }: { searchParams: Promise
   };
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-6 px-5 py-8 lg:px-8">
+    <main className="w-full grid grid-cols-1 gap-6 px-5 py-8 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-cms-text">Blog y artículos (AutorIA)</h1>
@@ -72,12 +72,14 @@ export default async function Articles({ searchParams }: { searchParams: Promise
             Crea, redacta, asigna portada, programa o publica artículos que aparecen en /recursos.
           </p>
         </div>
-      {user.permissions.includes("content.write") && <CatalogForm locale={locale} key={locale} article autoFocusTitle={crear === "1"} />}
-        {user.permissions.includes("settings.manage") && <Link href={"/partes-globales?tab=blog&idioma="+locale} className="cms-btn-secondary">Editar plantilla del blog</Link>}
-        <Link href="/papelera" className="cms-btn-secondary">
-          <Trash2 className="h-4 w-4" />
-          <span>Papelera</span>
-        </Link>
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+          {user.permissions.includes("content.write") && <CatalogForm locale={locale} key={locale} article autoFocusTitle={crear === "1"} />}
+          {user.permissions.includes("settings.manage") && <Link href={"/partes-globales?tab=blog&idioma="+locale} className="cms-btn-secondary">Editar plantilla del blog</Link>}
+          <Link href="/papelera" className="cms-btn-secondary">
+            <Trash2 className="h-4 w-4" />
+            <span>Papelera</span>
+          </Link>
+        </div>
       </div>
 
       {archivado === "1" && <Feedback state="saved" message="Artículo archivado." />}
@@ -85,13 +87,13 @@ export default async function Articles({ searchParams }: { searchParams: Promise
 
 
       <section aria-labelledby="entries" className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex gap-2">{["es","en"].map(lang=><Link key={lang} className={locale===lang?"cms-btn-primary":"cms-btn-secondary"} href={"/articulos?locale="+lang}>{lang.toUpperCase()}</Link>)}</div>
           <h2 id="entries" className="text-lg font-bold text-cms-text">Artículos ({total})</h2>
         </div>
 
         {/* código nuevo edizon */}
-        <form key={filters.toString()} className="cms-card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5" action="/articulos"><input type="hidden" name="locale" value={locale}/>
+        <form key={filters.toString()} className="cms-card grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-5 [&>label]:min-w-0" action="/articulos"><input type="hidden" name="locale" value={locale}/>
           <label className="grid gap-1 text-xs font-medium text-cms-muted">
             Buscar por título
             <input type="search" name="q" maxLength={120} placeholder="Palabra clave…" defaultValue={filters.get("q") ?? ""} className="cms-input" />
@@ -112,7 +114,7 @@ export default async function Articles({ searchParams }: { searchParams: Promise
               </select>
             </label>
           ))}
-          <div className="flex items-end gap-2">
+          <div className="flex items-center gap-2 self-end">
             <button type="submit" className="cms-btn-secondary flex-1">
               <Search className="h-4 w-4" />
               <span>Filtrar</span>
@@ -130,6 +132,7 @@ export default async function Articles({ searchParams }: { searchParams: Promise
                 key={item.contentId}
                 title={item.title}
                 snippet={item.previewSnippet}
+                draftId={item.contentId}
                 previewPath={item.previewPath}
                 previewImageId={item.previewImageId}
                 published={item.state === "PUBLISHED"}

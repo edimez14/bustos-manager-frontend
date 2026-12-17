@@ -27,7 +27,7 @@ export default async function ContactPage({ params, searchParams }: {
   const item = await response.json() as Contact;
   const { user } = await getAdminSession();
   return (
-    <main className="mx-auto max-w-4xl space-y-6 px-5 py-8 lg:px-8 [overflow-wrap:anywhere]">
+    <main className="w-full space-y-6 px-5 py-8 lg:px-8 [overflow-wrap:anywhere]">
       <Link href={back} className="cms-btn-secondary w-fit text-xs">
         <ArrowLeft className="h-4 w-4" />
         <span>Volver a Contactos</span>

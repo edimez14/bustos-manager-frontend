@@ -13,7 +13,7 @@ export default async function SettingsPage({ searchParams }: {
   const { settings } = await response.json() as { settings: NavigationDraft | null };
   const { user } = await getAdminSession();
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-5 py-8 lg:px-8">
+    <main className="w-full space-y-6 px-5 py-8 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-cms-text">Ajustes del sitio</h1>

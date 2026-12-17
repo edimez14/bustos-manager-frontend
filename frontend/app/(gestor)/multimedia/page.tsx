@@ -43,7 +43,7 @@ export default async function Multimedia({ searchParams }: {
   }
 
   return (
-    <main className="mx-auto grid max-w-6xl min-w-0 gap-6 px-5 py-8 lg:px-8">
+    <main className="w-full grid min-w-0 grid-cols-1 gap-6 px-5 py-8 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-cms-text">Biblioteca multimedia</h1>

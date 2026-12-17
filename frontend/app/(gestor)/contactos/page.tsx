@@ -33,7 +33,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   if (typeof request.page === "string" && /^[1-9]\d{0,5}$/.test(request.page)) query.set("page", request.page);
   const response = await adminGet(`/api/admin/contacts?${query}`, "contacts.read");
   if (response.status === 400) return (
-    <main className="mx-auto max-w-6xl space-y-4 px-5 py-8 lg:px-8">
+    <main className="w-full space-y-4 px-5 py-8 lg:px-8">
       <h1 className="text-2xl font-bold text-cms-text">Contactos</h1>
       <Feedback state="error" message="Revisa los filtros de la bandeja." />
       <Link href="/contactos" className="cms-btn-secondary">Limpiar filtros</Link>
@@ -50,7 +50,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-5 py-8 lg:px-8">
+    <main className="w-full space-y-6 px-5 py-8 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-cms-text">Bandeja de contactos</h1>

@@ -6,6 +6,7 @@ Qué hace paso a paso: sincroniza cada cambio visual en vivo mediante postMessag
 */
 "use client";
 import { ContentLanguage } from "../editor/content-language";
+import { changedSpanishText } from "./spanish-text";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -216,6 +217,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
   const [sectionNotes, setSectionNotes] = useState<string>(current?.notes ?? "");
   const [style, setStyle] = useState<BlockStyle | undefined>(current?.style);
   const [edits, setEdits] = useState<Record<string, string>>(current?.edits ?? {});
+  const [pendingBackgroundSave, setPendingBackgroundSave] = useState<string | null>(null);
   const [elements, setElements] = useState<BlockElement[]>(current?.elements ?? []);
   const [textStyles, setTextStyles] = useState<Record<string, TextSlotStyle>>(current?.textStyles ?? {});
   const [iconOverrides, setIconOverrides] = useState<Record<string, string>>(current?.iconOverrides ?? {});
@@ -287,6 +289,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
   const [previewGrant, setPreviewGrant] = useState<Grant>();
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewReady, setPreviewReady] = useState(false);
+  const [canvasVisible, setCanvasVisible] = useState(false);
   const [previewError, setPreviewError] = useState<string>();
   const [fallbackDoc, setFallbackDoc] = useState<PreviewDocument>();
   const [fallbackImages, setFallbackImages] = useState<Record<string, string>>({});
@@ -339,6 +342,11 @@ export function CanvaUnifiedVisualStudioWorkspace({
       || !equalDraftValue(boxOverrides, current.boxOverrides ?? {})
       || !equalDraftValue(choices, choiceBaseline)
     : false;
+
+  const spanishText = locale === "en" && current && dirty
+    ? changedSpanishText(edits, current.edits) ?? changedSpanishText(data, current.data)
+      ?? changedSpanishText(elements, current.elements)
+    : undefined;
 
   const getCurrentSnapshot = useCallback((): SectionSnapshot | null => {
     if (!current) return null;
@@ -528,6 +536,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
 
       if (renderer) {
         setPreviewReady(false);
+        setCanvasVisible(false);
         setPreviewGrant(grant);
         setPreviewLoading(false);
         return;
@@ -577,22 +586,31 @@ export function CanvaUnifiedVisualStudioWorkspace({
     }
   }, [previewGrant, renderer]);
 
-  // Sincronización de foco aislado y modo edición en iframe
+  // Guardar reemplaza el objeto del bloque, pero solo un cambio de sección debe mover el foco.
+  const focusedBlockId = current?.id;
   useEffect(() => {
-    if (!renderer || !previewReady || !current) return;
+    if (!focusedBlockId) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("seccion") === focusedBlockId) return;
+    url.searchParams.set("seccion", focusedBlockId);
+    window.history.replaceState(null, "", url);
+  }, [focusedBlockId]);
+
+  useEffect(() => {
+    if (!renderer || !previewReady || !focusedBlockId) return;
     const win = iframeRef.current?.contentWindow;
     if (!win) return;
     // código nuevo edizon: en vista previa muestra la página completa sin aislamiento ni herramientas
     win.postMessage({ type: "cms:toggle-edit-mode", enabled: editMode }, renderer);
     if (editMode && isolatedView) {
-      win.postMessage({ type: "cms:focus-section", blockId: current.id }, renderer);
+      win.postMessage({ type: "cms:focus-section", blockId: focusedBlockId }, renderer);
     } else if (!editMode) {
       win.postMessage({ type: "cms:focus-section", blockId: null }, renderer);
     } else {
       win.postMessage({ type: "cms:focus-section", blockId: null }, renderer);
-      win.postMessage({ type: "cms:highlight-block", blockId: current.id }, renderer);
+      win.postMessage({ type: "cms:highlight-block", blockId: focusedBlockId }, renderer);
     }
-  }, [renderer, previewReady, current, isolatedView, editMode]);
+  }, [renderer, previewReady, focusedBlockId, isolatedView, editMode]);
 
   // Sincronización continua en vivo con el lienzo del iframe
   useEffect(() => {
@@ -833,7 +851,12 @@ export function CanvaUnifiedVisualStudioWorkspace({
     window.location.assign("/borradores/"+peerId+(editMode?"":"?vista=1"));
   }
 
-  const saveCurrentSection = useCallback(async (keepTargetAfterSave = false, overrideLockVersion?: number): Promise<boolean> => {
+  const supportsVersions = contentKind === "PAGE" || isArticle;
+  const saveCurrentSection = useCallback(async (
+    mode: "manual" | "keepTarget" | "backgroundText" = "manual",
+    overrideLockVersion?: number,
+  ): Promise<boolean> => {
+    if (spanishText) return false;
     if (!current || saving.current || feedback?.state === "saving") return false;
     const def = draft.schema[current.type];
     if (!def) return false;
@@ -841,6 +864,23 @@ export function CanvaUnifiedVisualStudioWorkspace({
     setFeedback({ state: "saving", message: "Guardando cambios…" });
 
     try {
+      async function saveVersion(lockVersion: number) {
+        const response = await fetch(`/api/admin/drafts/${id}/revisions`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lockVersion }),
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !result?.sequence) {
+          throw new Error(result?.message || "Vuelve a intentar guardar la versión.");
+        }
+        setFeedback({ state: "saved", message: result.repeated
+          ? `La versión ${result.sequence} ya contiene estos cambios.`
+          : `Versión ${result.sequence} guardada en el historial como borrador.` });
+      }
+      if (mode === "manual" && supportsVersions && !dirty) {
+        await saveVersion(version);
+        return true;
+      }
       const payloadStyle = style && Object.keys(style).length ? style : null;
       const response = await fetch(`/api/admin/drafts/${id}/blocks/${encodeURIComponent(current.id)}`, {
         method: "PATCH",
@@ -886,7 +926,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
       setVersion(result.lockVersion);
       clearLocalBackup(savedBlock.id);
       setLocalBackupBanner(null);
-      if (!keepTargetAfterSave) {
+      if (mode === "manual") {
         setData(savedBlock.data);
         setVariant(savedBlock.variant);
         setSectionName(savedBlock.sectionName ?? "");
@@ -900,9 +940,15 @@ export function CanvaUnifiedVisualStudioWorkspace({
         setBoxOverrides(savedBlock.boxOverrides ?? {});
         setChoiceBaseline(choices);
       }
-      setFeedback({ state: "saved", message: "Sección guardada correctamente." });
-      void loadPreview();
-      router.refresh();
+      if (mode === "manual" && supportsVersions) {
+        await saveVersion(result.lockVersion);
+      } else if (mode === "backgroundText") {
+        setFeedback(undefined);
+      } else {
+        setFeedback({ state: "saved", message: "Sección guardada correctamente." });
+        void loadPreview();
+        router.refresh();
+      }
       return true;
     } catch (cause) {
       writeLocalBackup();
@@ -911,7 +957,15 @@ export function CanvaUnifiedVisualStudioWorkspace({
     } finally {
       saving.current = false;
     }
-  }, [current, feedback?.state, draft.schema, style, id, data, variant, sectionName, sectionNotes, edits, elements, textStyles, iconOverrides, imageOverrides, boxOverrides, version, baseRevisionId, choices, clearLocalBackup, writeLocalBackup, loadPreview, router]);
+  }, [dirty, supportsVersions, spanishText, current, feedback?.state, draft.schema, style, id, data, variant, sectionName, sectionNotes, edits, elements, textStyles, iconOverrides, imageOverrides, boxOverrides, version, baseRevisionId, choices, clearLocalBackup, writeLocalBackup, loadPreview, router]);
+
+  useEffect(() => {
+    if (!pendingBackgroundSave || feedback?.state === "saving") return;
+    setPendingBackgroundSave(null);
+    if (canWrite && dirty && current?.id === pendingBackgroundSave) {
+      void saveCurrentSection("backgroundText");
+    }
+  }, [pendingBackgroundSave, feedback?.state, canWrite, dirty, current?.id, saveCurrentSection]);
 
   async function addNewSection(
     type: string,
@@ -1195,12 +1249,23 @@ export function CanvaUnifiedVisualStudioWorkspace({
       const type = msg.type as string;
 
       if (type === "cms:preview-ready") { setPreviewReady(true); return; }
+      if (type === "cms:section-focused" && event.source === iframeRef.current?.contentWindow) {
+        if (msg.blockId === current?.id || msg.blockId === null) setCanvasVisible(true);
+        return;
+      }
       if (type === "cms:block-texts" && msg.blockId === current?.id && Array.isArray(msg.items)) {
         setLiveSlots(msg.items as { key: string; label: string; text: string }[]);
         return;
       }
       if (type === "cms:block-icons" && msg.blockId === current?.id && Array.isArray(msg.items)) {
         setLiveIcons(msg.items as { key: string; label: string }[]);
+        return;
+      }
+      if (type === "cms:commit-background-text" && current && msg.blockId === current.id &&
+          event.source === iframeRef.current?.contentWindow && typeof msg.key === "string" && typeof msg.value === "string") {
+        const { key, value } = msg;
+        setEdits((prev) => ({ ...prev, [key]: value }));
+        setPendingBackgroundSave(current.id);
         return;
       }
       if (type === "cms:inline-slot-edit" && msg.blockId === current?.id && typeof msg.key === "string" && typeof msg.value === "string") {
@@ -1778,12 +1843,12 @@ export function CanvaUnifiedVisualStudioWorkspace({
           {canWrite && (
             <button
               type="button"
-              disabled={!dirty || feedback?.state === "saving" || isPublishing}
+              disabled={(!dirty && !supportsVersions) || !!spanishText || feedback?.state === "saving" || isPublishing}
               onClick={() => void saveCurrentSection()}
               className="cms-btn-primary min-h-9 px-3 text-xs disabled:opacity-50"
             >
               <Save className="h-3.5 w-3.5" />
-              <span>Guardar borrador</span>
+              <span>{supportsVersions ? "Guardar versión" : "Guardar borrador"}</span>
             </button>
           )}
 
@@ -1834,7 +1899,13 @@ export function CanvaUnifiedVisualStudioWorkspace({
         </div>
       )}
 
-      {feedback?.state==="saved" && <div role="status" className="flex justify-between bg-emerald-50 px-4 py-2 text-sm text-emerald-900">{feedback.message}<button aria-label="Cerrar aviso" onClick={()=>setFeedback(undefined)}>×</button></div>}
+      {spanishText && (
+        <div role="alert" className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-950">
+          Parece que escribiste en español («{spanishText.slice(0, 60)}{spanishText.length > 60 ? "…" : ""}»).
+          Estás en EN. Corrige el texto en inglés o deshaz el cambio para poder guardar.
+        </div>
+      )}
+      {!spanishText && feedback?.state==="saved" && <div role="status" className="flex justify-between bg-emerald-50 px-4 py-2 text-sm text-emerald-900">{feedback.message}<button aria-label="Cerrar aviso" onClick={()=>setFeedback(undefined)}>×</button></div>}
       {feedback && feedback.state === "error" && (
         <div className="border-b border-red-200 bg-red-50 px-4 py-1.5 text-xs">
           <Feedback state="error" message={feedback.message} />
@@ -2082,6 +2153,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
                   ref={iframeRef}
                   name={`canva-studio-${id}`}
                   title="Lienzo visual interactivo"
+                  style={{ visibility: canvasVisible || (previewReady && !focusedBlockId) ? "visible" : "hidden" }}
                   className="h-full w-full border-0"
                   sandbox="allow-same-origin allow-scripts"
                   referrerPolicy="strict-origin"
@@ -2119,7 +2191,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
             if (!found) return;
             // código nuevo edizon: guarda cambios pendientes antes de cambiar de sección en la tira inferior
             if (dirty && canWrite) {
-              const ok = await saveCurrentSection(true);
+              const ok = await saveCurrentSection("keepTarget");
               if (!ok) return;
             }
             loadSectionIntoState(found);
@@ -2140,7 +2212,7 @@ export function CanvaUnifiedVisualStudioWorkspace({
               if (typeof updatedVer === "number") nextVer = updatedVer;
             }
             if (dirty && canWrite) {
-              await saveCurrentSection(true, nextVer);
+              await saveCurrentSection("keepTarget", nextVer);
             }
           }}
           onSaveSectionNotes={(notes) => {

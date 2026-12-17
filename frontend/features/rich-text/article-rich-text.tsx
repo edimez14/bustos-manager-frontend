@@ -1502,8 +1502,8 @@ export function ArticleRichText({ document, plain, onChange, pickImage, variant 
     return (
       <div className="grid min-w-0">
         {/* código nuevo edizon: isla flotante arriba del lienzo con paneles desplegables hacia abajo */}
-        <div className={`pointer-events-none sticky top-3 z-30 mb-4 flex flex-col ${toolbarOpen ? "items-center" : "items-end"}`}>
-          <div className={`pointer-events-auto flex w-full max-w-full flex-col ${toolbarOpen ? "items-center" : "items-end"}`}>
+        <div className={`pointer-events-none sticky top-16 z-30 h-0 -translate-y-14 flex flex-col ${toolbarOpen ? "items-center" : "items-end"}`}>
+          <div className={`pointer-events-auto flex w-full max-w-full shrink-0 flex-col ${toolbarOpen ? "items-center" : "items-end"}`}>
             {toolbarOpen ? (
               <>
                 {toolbarButtons}

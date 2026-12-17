@@ -306,7 +306,7 @@ export function BlogArticleClassicEditorWorkspace({
   const [artChoices,setArtChoices]=useState<Record<string,ImageSelection>>({});
   const [ready,setReady]=useState(false);
   const bodyRef=useRef<HTMLDivElement>(null);
-  const [layout,setLayout]=useState<{left:number;top:number;width:number;height:number}>();
+  const [layout,setLayout]=useState<{left:number;top:number;width:number;height:number;fontSize:number}>();
   useEffect(()=>{
     const box=bodyRef.current;
     if(!box || !renderer || !ready)return;
@@ -429,8 +429,8 @@ export function BlogArticleClassicEditorWorkspace({
       }
       if(e.source!==canvas.current?.contentWindow)return;
       if(e.data?.type==="cms:article-layout"){
-        const {left,top,width,height}=e.data;
-        if([left,top,width,height].every(Number.isFinite))setLayout({left,top,width,height});
+        const {left,top,width,height,fontSize}=e.data;
+        if([left,top,width,height].every(Number.isFinite))setLayout({left,top,width,height,fontSize});
         return;
       }
       if(e.data?.type!=="cms:article")return;
@@ -1534,7 +1534,7 @@ export function BlogArticleClassicEditorWorkspace({
             {canvasError && <p role="alert">{canvasError}</p>}
             {(!renderer||canvasError) && <input className="cms-input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Título del artículo"/>}
             <div ref={bodyRef} className="inline-article-body" inert={!canWrite}
-              style={renderer&&!canvasError?{position:"absolute",left:layout?.left,top:layout?.top,width:layout?.width,visibility:layout?"visible":"hidden"}:undefined}>
+              style={renderer&&!canvasError?{position:"absolute",left:layout?.left,top:layout?.top,width:layout?.width,fontSize:layout?.fontSize,visibility:layout?"visible":"hidden"}:undefined}>
               <ArticleRichText
                 variant="blog"
                 document={document}

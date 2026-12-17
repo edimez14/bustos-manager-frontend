@@ -6,7 +6,9 @@ Qué hace paso a paso: evalúa la ruta actual, muestra la barra superior y later
 */
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
+import favicon from "../../app/icon.png";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "next/navigation";
 // código nuevo edizon
@@ -17,6 +19,7 @@ import {
   ArrowRightLeft,
   BarChart3,
   BookOpen,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -151,10 +154,8 @@ export function StudioSidebarShell({
             href="/"
             className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 text-xs font-semibold text-white transition hover:bg-white/10 lg:min-h-8 lg:min-w-0"
           >
-            <span className="grid h-5 w-5 place-items-center rounded bg-cms-action font-serif text-xs font-bold text-white">
-              B
-            </span>
-            <span className="hidden sm:inline">Bustos Abogados</span>
+            <Image src={favicon} alt="" width={24} height={24} unoptimized className="size-5 shrink-0 rounded object-contain" />
+            <span className="sr-only sm:not-sr-only">Bustos Abogados</span>
           </Link>
 
           {lang && <ContentLanguage locale={lang} onSwitch={async()=>{
@@ -273,7 +274,7 @@ export function StudioSidebarShell({
                       href={localized(item.href)}
                       aria-current={active ? "page" : undefined}
                       title={collapsed ? item.label : undefined}
-                      className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition ${
+                      className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] 2xl:text-sm font-medium transition ${
                         active
                           ? "bg-cms-action text-white shadow-xs"
                           : "text-[#cfc8c2] hover:bg-white/6 hover:text-white"
@@ -284,6 +285,12 @@ export function StudioSidebarShell({
                       )}
                       <Icon className="h-4 w-4 shrink-0" />
                       {!collapsed && <span className="truncate">{item.label}</span>}
+                      {!collapsed && !!item.subItems?.length && (
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={`ml-auto h-4 w-4 shrink-0 transition-transform ${active ? "" : "-rotate-90"}`}
+                        />
+                      )}
                     </Link>
                     {active && !collapsed && item.subItems && item.subItems.length > 0 && (
                       <ul className="mt-1 space-y-0.5 border-l border-white/10 pl-3 ml-4">
@@ -318,7 +325,7 @@ export function StudioSidebarShell({
                           href={localized(item.href)}
                           aria-current={active ? "page" : undefined}
                           title={collapsed ? item.label : undefined}
-                          className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition ${
+                          className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] 2xl:text-sm font-medium transition ${
                             active
                               ? "bg-cms-action text-white shadow-xs"
                               : "text-[#d4cdc7] hover:bg-white/6 hover:text-white"
